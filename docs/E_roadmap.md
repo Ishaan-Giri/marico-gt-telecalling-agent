@@ -11,6 +11,7 @@ The principle stays the same at every stage. Understanding the retailer can beco
 | End-to-end call in the browser: verification, recommendation, order capture, read-back, confirmation, distributor JSON | Real phone calls (the calls are simulated) |
 | 11 languages, with romanised Hindi (Hinglish) and code-mixing | Accuracy of speech recognition in shops, which hasn't been measured |
 | 68 automated conversation tests, including all 19 workbook scenarios and 10 interruption cases in three language varieties | How the agent handles wordings nobody has tried yet (no held-out test set) |
+| Optional Sarvam speech-to-text and voices, hands-free turn-taking, with automatic fallback to the free path (tested against a stand-in API) | Sarvam accuracy and delay measured on real shop audio |
 | Stock, duplicate-order and confirmation safeguards | Live stock and prices from a distributor system |
 | Follow-up tasks for callbacks, complaints, discount requests and handoffs | Scheduling callbacks at the time the retailer asked for |
 
@@ -71,13 +72,13 @@ The principle stays the same at every stage. Understanding the retailer can beco
 
 ## Production cost estimate
 
-These are planning assumptions per connected minute, to be replaced by vendor quotes in stage 1. The demo itself costs ₹0.
+These are planning assumptions per connected minute, to be replaced by vendor quotes in stage 1. The demo costs ₹0 without a key, or about ₹3–4 per call with the optional Sarvam voice.
 
 | Component | Low | High | Notes |
 |---|---:|---:|---|
 | Carrier (outbound calling) | ₹0.40 | ₹1.00 | Indian CPaaS, per connected minute |
-| Speech-to-text (streaming) | ₹0.50 | ₹1.50 | Indian languages and code-mixed speech |
-| Text-to-speech | ₹0.30 | ₹1.00 | Neural voices per language |
+| Speech-to-text (streaming) | ₹0.50 | ₹1.50 | Indian languages and code-mixed speech. Sarvam’s published pay-as-you-go rate is ₹0.49 per minute. |
+| Text-to-speech | ₹0.30 | ₹1.00 | Neural voices per language. At Sarvam’s published ₹2–3 per 1,000 characters, an agent speaking about 400 characters a minute costs ₹0.80–1.20 a minute before volume discounts. |
 | Language model hosting | ₹0.10 | ₹0.50 | Only for turns the rules can't parse, so it's a minority of turns. Self-hosted open model or hosted API. |
 | Compute, storage, monitoring | ₹0.10 | ₹0.30 | Call workers, database, recordings |
 | **Total per minute** | **₹1.40** | **₹4.30** | |

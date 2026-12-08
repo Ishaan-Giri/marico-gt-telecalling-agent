@@ -2,15 +2,15 @@
 
 The prototype is a working call desk. An operator selects a retailer, the agent places a simulated outbound call, and the retailer can speak or type. The agent verifies the outlet, recommends from purchase history, answers price and pack questions, captures a stock-checked order, reads it back, and writes a distributor-ready order record once the retailer confirms.
 
-The prototype costs nothing to run: no paid service, account or API key. It runs on Python’s standard library and the speech features built into Chrome.
+The prototype runs on Python’s standard library and the speech features built into Chrome, so it needs no account or key. Optionally, with a Sarvam AI key, speech recognition and the agent’s voice switch to Sarvam’s Indian-language models. That costs about ₹3–4 per demo call. Understanding, pricing, stock and order logic are the same either way.
 
 ## How one retailer turn flows
 
-1. **Voice in.** Chrome’s speech recognition turns the retailer’s speech into text in the call language (hi-IN, ta-IN, en-IN and so on). Typed replies follow the same path. A local English recogniser (PocketSphinx) is an optional offline alternative.
+1. **Voice in.** With a Sarvam key, the console records until the retailer pauses. Sarvam Saaras v4 transcribes the audio with language auto-detection, so a Hindi call still hears “Can we talk in English?”, and with Marico brand names as key terms. Without a key, Chrome’s speech recognition works in the call language (hi-IN, ta-IN, en-IN and so on). Typed replies follow the same path. A local English recogniser (PocketSphinx) is an offline alternative.
 2. **Understanding.** The agent splits the turn into parts, so one sentence can carry an order and a question. It identifies intent: order line, correction, removal, price or stock question, decline, callback, complaint, opt-out, language switch, confirmation or unclear speech. It then resolves product, pack size and quantity against the catalogue.
 3. **Decision.** The application checks the SKU, whole-pack quantity, minimum order quantity and the stock held by the retailer’s mapped distributor. It updates the basket only for an explicit order, correction or removal. It never guesses: if more than one SKU fits, it asks.
 4. **Reply.** The reply is built from a template in the call language, filled with catalogue and basket facts. Every price, quantity and total therefore comes from the data, never from free text.
-5. **Voice out.** Chrome reads the reply aloud with a voice for the call language. A server-side voice (eSpeak NG) is used when the browser has none.
+5. **Voice out.** With a Sarvam key, a Sarvam Bulbul voice speaks the reply in the call language. Otherwise Chrome reads it aloud, or a server-side voice (eSpeak NG) does when the browser has none.
 6. **Order.** After an explicit confirmation of the read-back, the application rechecks stock, deducts it and stores the order as JSON for the distributor.
 
 ## Components
@@ -18,8 +18,8 @@ The prototype costs nothing to run: no paid service, account or API key. It runs
 | Layer | Prototype choice | Why |
 |---|---|---|
 | Voice interface | Browser call console: microphone, playback, typed replies, live transcript and basket | Two-way voice with nothing to install. Typed input is the fallback if a microphone or network fails. |
-| Speech-to-text | Chrome Web Speech API in the call’s locale (11 configured; Chrome’s coverage varies by language); optional offline English recogniser | Free, supports the major Indian languages, and runs while the retailer speaks. |
-| Text-to-speech | Chrome speech synthesis; eSpeak NG fallback | Free. Voice availability varies by device. |
+| Speech-to-text | Sarvam Saaras v4 when a key is set (hands-free, pause-detected turns); otherwise Chrome Web Speech API in the call’s locale (11 configured; Chrome’s coverage varies by language); optional offline English recogniser | Free, supports the major Indian languages, and runs while the retailer speaks. |
+| Text-to-speech | Sarvam Bulbul v3 when a key is set (10 of the 11 languages; not Assamese); otherwise Chrome speech synthesis, with eSpeak NG as fallback | Sarvam gives natural Indian voices. The free path works anywhere, but voice availability varies by device. |
 | Language understanding | Rule-based interpreter: phrase lists in 11 languages plus romanised Hindi, number words, size words (“chhota”, “bada pack”), TF-IDF similarity for near-matches | Deterministic, testable, and runs anywhere with no model download. |
 | Conversation logic | State machine: identity, suggestion, shopping, quantity, disambiguation, cross-sell, read-back, closed. Unfinished questions persist through interruptions. | Lets the retailer interrupt, correct or ask a side question without losing the order in progress. |
 | Recommendation engine | Purchase-history ranking with stock filter, quantity formula and a single cross-sell rule (see C) | Explainable to a sales manager and checkable against the workbook. |
@@ -63,7 +63,7 @@ Prices are the workbook’s distributor billing prices. MRP is quoted only as re
 
 ## Testing
 
-68 automated conversation tests run in about 6 seconds with `python -B -m unittest discover -s tests -v`. They cover all 19 workbook scenarios, ten interruption scenarios in English, Hindi and Hinglish, the brief’s sample dialogue, and the order safeguards above. The tests measure the behaviour they were written for. How the agent handles wordings nobody has tried yet is not measured; that evaluation is in the roadmap (E).
+77 automated tests (68 conversation, 9 for the Sarvam integration against a local stand-in) run in about 7 seconds with `python -B -m unittest discover -s tests -v`. They cover all 19 workbook scenarios, ten interruption scenarios in English, Hindi and Hinglish, the brief’s sample dialogue, and the order safeguards above. The tests measure the behaviour they were written for. How the agent handles wordings nobody has tried yet is not measured; that evaluation is in the roadmap (E).
 
 ## Production architecture for 500,000 outlets a day
 

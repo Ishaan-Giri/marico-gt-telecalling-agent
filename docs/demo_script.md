@@ -4,10 +4,10 @@ A 10–15 minute live demonstration: one complete order, then the three surprise
 
 ## Before the panel arrives
 
-1. Stop any running server, delete `.runtime/desk.sqlite3*` to reset stock and orders, then run `python3 app.py`.
+1. Stop any running server, delete `.runtime/desk.sqlite3*` to reset stock and orders, then run `python3 app.py`. For Sarvam voice, first run `export SARVAM_API_KEY=...` in the same terminal; the server prints “Sarvam speech: on”.
 2. Open http://127.0.0.1:8787 in Chrome. Allow the microphone when asked.
 3. Choose **R002 · Modern Kirana Store** (Lucknow, Hindi, distributor D001). R001, the outlet named in the brief, is on the do-not-call list. Selecting it and pressing Start call shows the refusal, which is worth a few seconds in the demo.
-4. Keep the reply box in view: if the microphone or network fails, type the same line.
+4. With Sarvam voice selected, the call is hands-free: speak after each agent reply, then pause. Keep the reply box in view: if the microphone, network or Sarvam fails, type the same line.
 
 Each scenario below starts with a new call to R002 and the reply "haan ji boliye" to the greeting. You can speak the lines or type them.
 
@@ -102,5 +102,5 @@ The workbook gives no pack-per-box figure, so guessing would risk a wrong order.
 ## Questions the panel may ask
 
 - **Where's the AI?** The agent interprets free speech in 11 languages, including Hinglish numbers, sizes and corrections. It ranks products from purchase history and picks one cross-sell per call. Prices, stock and order commitment stay deterministic on purpose, so the agent can never invent a price or place an unconfirmed order. E explains where a language model fits in production and how it would be evaluated first.
-- **How do you know it works?** `python -B -m unittest discover -s tests -v` runs 68 conversation tests in about 6 seconds, including all 19 workbook scenarios.
-- **What does it cost?** ₹0 for the demo. D and E estimate ₹4–13 per 3-minute call in production, against about ₹19.50 for a human telecaller.
+- **How do you know it works?** `python -B -m unittest discover -s tests -v` runs 77 tests in about 7 seconds, including all 19 workbook scenarios.
+- **What does it cost?** ₹0 without a key, or about ₹3–4 per call with Sarvam voice. D and E estimate ₹4–13 per 3-minute call in production, against about ₹19.50 for a human telecaller.

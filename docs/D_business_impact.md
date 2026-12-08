@@ -42,7 +42,10 @@ The 15% cross-sell acceptance rate and the other hypotheses are starting points 
 
 ## Cost per order
 
-**Demo spend: ₹0.** The prototype uses no paid service, account or API key.
+**Demo spend.**
+
+- **Without a key: ₹0.** The prototype needs no account or API key.
+- **With the optional Sarvam voice: about ₹3–4 per call.** That's ₹0.49 per minute of speech recognised plus ₹3 per 1,000 characters spoken. Sarvam’s ₹100 sign-up credit covers the demo.
 
 **Production at 500,000 calls a day.** The calculation assumes a 3-minute connected call. The cost ranges per minute are assumptions, itemised in E.
 

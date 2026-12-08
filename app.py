@@ -13,6 +13,7 @@ from urllib.parse import parse_qs, urlparse
 from tradecall.agent import Desk, Problem
 from tradecall.data import Catalog, ROOT, connect, initialize, pack_json
 from tradecall.languages import LOCALES
+from tradecall import sarvam
 from tradecall.voice import ASR, TTS, synthesize, transcribe
 
 
@@ -49,7 +50,8 @@ class Handler(BaseHTTPRequestHandler):
                     retailers.sort(key=lambda r:(r['blocked'],-r['days_overdue'],r['Retailer_ID']))
                     return self.send(dict(retailers=retailers,products=list(cat.products.values()),snapshot=cat.snapshot,
                                 distributors=sorted({r['Distributor_ID'] for r in retailers}),languages=LOCALES,
-                                local_speech=ASR,local_playback=bool(TTS),orders=db.execute('SELECT count(*) FROM orders').fetchone()[0]))
+                                local_speech=ASR,local_playback=bool(TTS),cloud_speech=sarvam.available(),
+                                cloud_voices=[x for x in LOCALES.values() if sarvam.speaks(x)],orders=db.execute('SELECT count(*) FROM orders').fetchone()[0]))
                 if path=='/api/stock':
                     return self.send(dict(db.execute('SELECT sku,units FROM stock WHERE distributor=?',(q.get('distributor',[''])[0],))))
                 if path=='/api/scenarios':
@@ -78,7 +80,18 @@ class Handler(BaseHTTPRequestHandler):
             if path=='/api/transcribe':
                 if self.headers.get_content_type()!='application/octet-stream':
                     raise Problem('Expected 16 kHz mono PCM audio.')
-                return self.send({'text':transcribe(body)})
+                if len(body)<3200 or len(body)%2:
+                    raise Problem('The recording was too short. Speak, then pause.')
+                if sarvam.available():
+                    cid=parse_qs(url.query).get('call',[''])[0]
+                    with connect(desk.path) as db:
+                        locale=LOCALES[desk.state(db,cid)['language']]
+                    try:
+                        text,lang=sarvam.transcribe(body,locale)
+                    except sarvam.SpeechError as exc:
+                        raise Problem(str(exc),502)
+                    return self.send({'text':text,'language':lang,'engine':'sarvam'})
+                return self.send({'text':transcribe(body),'engine':'pocketsphinx'})
             if self.headers.get_content_type()!='application/json':
                 raise Problem('Expected application/json.',415)
             data=json.loads(body)
@@ -94,6 +107,14 @@ class Handler(BaseHTTPRequestHandler):
                 with connect(desk.path) as db:
                     s=desk.state(db,data.get('call'))
                 turn=s['transcript'][-1]
+                locale=LOCALES[turn['language']]
+                if sarvam.speaks(locale):
+                    try:
+                        return self.send(sarvam.synthesize(turn['text'],locale),'audio/wav')
+                    except sarvam.SpeechError as exc:
+                        if not TTS:
+                            raise Problem(str(exc),502)
+                        print('Sarvam voice unavailable, using eSpeak:',exc,file=sys.stderr,flush=True)
                 return self.send(synthesize(turn['text'],turn['language']),'audio/wav')
         raise Problem('Route not found.',404)
 
@@ -123,6 +144,7 @@ def main():
     with ThreadingHTTPServer(('127.0.0.1',args.port),Handler) as server:
         server.desk=Desk(args.db,catalog)
         print(f'General Trade call desk: http://127.0.0.1:{server.server_port}',flush=True)
+        print('Sarvam speech: '+('on (SARVAM_API_KEY is set)' if sarvam.available() else 'off (set SARVAM_API_KEY to enable)'),flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

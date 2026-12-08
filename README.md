@@ -2,7 +2,7 @@
 
 A working prototype of an outbound sales agent. It calls a General Trade retailer (simulated), verifies the outlet, speaks the retailer's preferred language, recommends from purchase history, answers price and pack questions, captures a stock-checked order, reads it back, and produces a distributor-ready JSON order once the retailer confirms.
 
-It runs on Python's standard library and Chrome's built-in speech features: no paid service, account or API key.
+It runs on Python's standard library and Chrome's built-in speech features, with no account or API key needed. With a Sarvam AI key, it switches to Sarvam's Indian-language speech recognition and voices instead. That's optional and paid per use, and Sarvam's ₹100 sign-up credit covers about 25 demo calls.
 
 ## Run it
 
@@ -21,6 +21,22 @@ Options:
 
 To start fresh, stop the server and delete `.runtime/desk.sqlite3*`. That restores the workbook's stock and clears orders, tasks and opt-outs.
 
+**Better Indian-language voice (optional, Sarvam AI).** Create a key at Sarvam, then start the server with it in the environment. Never put the key in a file in this folder.
+
+```bash
+export SARVAM_API_KEY=your-key   # only in your own terminal
+python3 app.py                   # prints "Sarvam speech: on"
+```
+
+The console then defaults to **Sarvam voice**:
+
+- **Listening.** After each agent reply the microphone listens. When the retailer pauses, the audio is transcribed by Sarvam (Saaras v4, with Marico brand names as key terms) and sent as the turn, hands-free.
+- **Speaking.** Replies are spoken by a Sarvam voice (Bulbul v3, speaker `priya`).
+- **Cost.** About ₹3–4 per demo call: ₹0.49 per minute of speech recognised, plus ₹3 per 1,000 characters spoken.
+- **Gaps.** Assamese has no Sarvam voice, so it uses the free path.
+- **Failures.** If Sarvam fails (bad key, no credit, no network), the console says why and typing still works.
+- **Overrides.** `SARVAM_SPEAKER`, `SARVAM_PACE`, `SARVAM_TTS_MODEL`, `SARVAM_STT_MODEL`, `SARVAM_STT_MODE`, and `SARVAM_STT_LANGUAGE`. By default the language is auto-detected; set it to `call` to force the call's language.
+
 **Voice notes.** Chrome's speech recognition needs an internet connection. Typing always works. If Chrome has no voice for a language, the server's eSpeak NG voice is used where it is installed. The optional offline English recogniser needs `pip install --target .runtime/voice -r requirements-voice.txt`.
 
 ## Test it
@@ -29,12 +45,13 @@ To start fresh, stop the server and delete `.runtime/desk.sqlite3*`. That restor
 python -B -m unittest discover -s tests -v
 ```
 
-68 conversation tests run in about 6 seconds against a fresh copy of the workbook. No microphone or network is needed. They cover:
+77 tests run in about 7 seconds against a fresh copy of the workbook. No microphone, network or API key is needed. They cover:
 
 - **The workbook's 19 call scenarios** (CS01–CS19).
 - **Ten interruption cases in English, Devanagari Hindi and Hinglish.** The retailer interrupts, corrects, declines or asks a side question, and the basket and the open question must survive (I1–I10).
 - **The brief's sample dialogue.**
 - **Order safeguards:** idempotent confirmation, and two calls competing for the last stock.
+- **The Sarvam speech integration**, checked against a local stand-in for the Sarvam API (9 tests). No real key or credit is used.
 
 ## What's in the console
 

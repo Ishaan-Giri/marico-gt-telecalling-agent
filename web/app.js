@@ -23,7 +23,7 @@ const esc = x => String(x ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;',
 const money = x => '₹'+Number(x).toLocaleString('en-IN',{maximumFractionDigits:2});
 const empty = (symbol,title,sub) => '<div class="empty">'+icon(symbol)+'<strong>'+esc(title)+'</strong>'+esc(sub)+'</div>';
 const table = (heads,rows) => '<table><thead><tr>'+heads.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
-let info, call=null, page='desk', busy=false, recognition=null, capture=null, playback=null, voiceLoop=false, speechGeneration=0, stock={}, timer;
+let modeChosen=false, info, call=null, page='desk', busy=false, recognition=null, capture=null, playback=null, voiceLoop=false, speechGeneration=0, stock={}, timer;
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 function notice(text){$('notice').textContent=text;$('notice').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('notice').hidden=true,5500);}
 async function api(path,body){
@@ -40,7 +40,8 @@ function populateDesk(){
  $('mDist').textContent=info.distributors.length;$('mOrders').textContent=info.orders;
  $('distributor').innerHTML=info.distributors.map(d=>'<option>'+esc(d)+'</option>').join('');
  $('mode').querySelector('[value="local"]').disabled=!info.local_speech;
- if(!Recognition && info.local_speech)$('mode').value='local';
+ $('mode').querySelector('[value="sarvam"]').disabled=!info.cloud_speech;
+ if(!modeChosen)$('mode').value=info.cloud_speech?'sarvam':(!Recognition&&info.local_speech?'local':'browser');
  render();
 }
 function render(){
@@ -57,7 +58,7 @@ function render(){
  $('transcript').scrollTop=$('transcript').scrollHeight;
  $('reply').disabled=$('send').disabled=!live||busy;
  $('play').disabled=!call||busy;
- $('mic').disabled=!live||busy||($('mode').value==='browser'&&!Recognition);
+ $('mic').disabled=!live||busy||($('mode').value==='browser'&&!Recognition)||($('mode').value==='sarvam'&&!info.cloud_speech);
  const lines=call?.lines||[];$('basketCount').textContent=lines.length+' '+(lines.length===1?'line':'lines');
  $('basket').innerHTML=lines.length?lines.map(x=>'<div class="basket-line"><div>'+esc(x.product)+'<small>'+esc(x.pack+' · '+x.quantity+' × '+money(x.unit_price_inr))+'</small></div><b>'+money(x.line_value_inr)+'</b></div>').join('')+'<div class="total"><span>'+(call.order?'Confirmed total':'Draft total')+'</span>'+money(call.total)+'</div>'+(call.order?download(call.order):''):empty('basket','No items yet','Products appear as the retailer orders.');
  const examples=live?({identity:['Yes','Wrong number'],suggestion:['Yes','Speak English','Parachute 500 ml, 6 pieces'],cross:['No thanks','Yes'],review:['Confirm order','Make it 15'],alternative:['Yes','No thanks'],quantity:['6 packs','Review order'],disambiguate:call.pending?.slice(0,4),shopping:['Parachute 500 ml, 6 pieces','Review order']}[call.phase]||[]):[];
@@ -74,17 +75,18 @@ async function speak(thenListen=false){
  stopRecognition();stopAudio();
  const generation=speechGeneration, msg=call.transcript.at(-1);
  let done=false;
- const finish=()=>{if(done||generation!==speechGeneration)return;done=true;clearTimeout(fallback);document.querySelector('.studio').classList.remove('speaking');if(thenListen&&voiceLoop&&active())beginBrowser();};
+ const finish=()=>{if(done||generation!==speechGeneration)return;done=true;clearTimeout(fallback);document.querySelector('.studio').classList.remove('speaking');if(thenListen&&voiceLoop&&active())listen();};
  // Some Linux voices never fire onend; start listening once the reply should have finished.
  const fallback=setTimeout(finish,2500+msg.text.length*110);
  document.querySelector('.studio').classList.add('speaking');
  const synth=window.speechSynthesis;
  const voice=synth?.getVoices().find(v=>v.lang.split(/[-_]/)[0]===call.locale.split('-')[0]);
  try{
-  if(voice || (!info.local_playback&&synth)){
+  const cloud=$('mode').value==='sarvam'&&info.cloud_voices?.includes(call.locale);
+  if(!cloud&&(voice || (!info.local_playback&&synth))){
    const u=new SpeechSynthesisUtterance(msg.text);u.lang=call.locale;if(voice)u.voice=voice;u.onend=finish;
    u.onerror=()=>{if(generation!==speechGeneration)return;voiceMsg('Playback unavailable. Read the agent’s message above.');finish();};synth.speak(u);
-  }else if(info.local_playback){
+  }else if(cloud||info.local_playback){
    const response=await fetch('/api/playback',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({call:call.id})});
    if(!response.ok)throw Error('Playback unavailable');
    const blob=await response.blob();if(generation!==speechGeneration)return;const url=URL.createObjectURL(blob);
@@ -105,6 +107,54 @@ function beginBrowser(){
   voiceMsg(why+' Type a reply'+(info.local_speech?', or choose Local English.':'.'));};
  r.onend=()=>{if(recognition===r){recognition=null;voiceLoop=false;micLabel('Microphone');voiceMsg('Listening stopped. Press Microphone to try again.');}};
  try{r.start();}catch{recognition=null;voiceLoop=false;micLabel('Microphone');voiceMsg('Could not start the microphone. Type a reply.');}
+}
+function toPcm16k(chunks,length,rate){
+ const samples=new Float32Array(length);let offset=0;for(const chunk of chunks){samples.set(chunk,offset);offset+=chunk.length;}
+ const pcm=new Int16Array(Math.floor(length*16000/rate));
+ for(let i=0;i<pcm.length;i++){const a=Math.floor(i*rate/16000),b=Math.min(length,Math.floor((i+1)*rate/16000));let v=0;for(let j=a;j<b;j++)v+=samples[j];pcm[i]=Math.max(-32768,Math.min(32767,v/Math.max(1,b-a)*32767));}
+ return pcm;
+}
+function listen(){if($('mode').value==='sarvam')act(sarvamListen)();else beginBrowser();}
+// Hands-free turn: record until the retailer pauses, transcribe with Sarvam, send the reply.
+async function sarvamListen(){
+ if(!active()||capture)return;
+ stopAudio();
+ let stream;
+ try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});}
+ catch(e){voiceLoop=false;voiceMsg(e.name==='NotAllowedError'?'Microphone permission is blocked. Allow it from the icon in Chrome’s address bar.':'No microphone was found. Check the input device in system sound settings.');return;}
+ if(!active()||page!=='desk'){stream.getTracks().forEach(t=>t.stop());return;}
+ const ctx=new AudioContext(),rate=ctx.sampleRate,source=ctx.createMediaStreamSource(stream),input=ctx.createScriptProcessor(4096,1,1);
+ const mute=ctx.createGain();mute.gain.value=0;source.connect(input);input.connect(mute);mute.connect(ctx.destination);
+ const chunks=[],pre=[];let length=0,ended=false,noise=null,heard=false,quiet=0,waited=0;
+ const chunkSec=4096/rate;
+ const cleanUp=()=>{ended=true;input.onaudioprocess=null;source.disconnect();input.disconnect();mute.disconnect();stream.getTracks().forEach(t=>t.stop());ctx.close();capture=null;micLabel('Microphone');};
+ const finish=async()=>{
+  if(ended)return;cleanUp();
+  if(!heard){voiceMsg('I didn’t hear anything. Listening again…');if(voiceLoop&&active())setTimeout(listen,300);return;}
+  voiceMsg('Transcribing with Sarvam…');
+  try{
+   const res=await fetch('/api/transcribe?call='+encodeURIComponent(call.id),{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:toPcm16k(chunks,length,rate)});
+   const d=await res.json();if(!res.ok)throw Error(d.error);
+   if(!d.text){voiceMsg('No words detected. Listening again…');if(voiceLoop&&active())setTimeout(listen,300);return;}
+   voiceMsg('');await sendTurn(d.text,null,true);
+  }catch(e){voiceLoop=false;voiceMsg(e.message+' Type a reply, or switch to Browser voice.');}
+ };
+ input.onaudioprocess=e=>{
+  if(ended)return;
+  const x=new Float32Array(e.inputBuffer.getChannelData(0));let sum=0;for(const v of x)sum+=v*v;const rms=Math.sqrt(sum/x.length);
+  if(noise===null){noise=rms;return;}
+  const threshold=Math.max(0.012,noise*3);
+  if(!heard){
+   pre.push(x);if(pre.length>4)pre.shift();noise=0.95*noise+0.05*rms;waited+=chunkSec;
+   if(rms>threshold){heard=true;for(const p of pre){chunks.push(p);length+=p.length;}voiceMsg('Hearing you…');}
+   else if(waited>10)finish();
+   return;
+  }
+  chunks.push(x);length+=x.length;
+  quiet=rms<threshold?quiet+chunkSec:0;
+  if(quiet>1.1||length/rate>20)finish();
+ };
+ capture={finish,cancel:cleanUp};micLabel('Stop listening');voiceMsg('Listening in '+call.language+' (Sarvam)…');
 }
 async function localMic(){
  if(capture){await capture.finish();return;}
@@ -144,7 +194,7 @@ async function start(){
  if(active()){stopVoice();busy=true;render();try{call=await api('calls/'+call.id+'/end',{});voiceMsg('');}finally{busy=false;render();}return;}
  stopVoice();busy=true;render();
  try{call=await api('calls',{retailer:chosen().Retailer_ID});sessionStorage.setItem('tradevoice-call',call.id);
-  voiceLoop=$('mode').value==='browser'&&!!Recognition;
+  voiceLoop=$('mode').value==='sarvam'||($('mode').value==='browser'&&!!Recognition);
   voiceMsg(voiceLoop?'The agent will listen after its greeting. You can also type a reply.':'Use the microphone or type a retailer reply.');speak(voiceLoop);}
  catch(e){notice(e.message);}finally{busy=false;render();}
 }
@@ -169,8 +219,8 @@ function act(fn){return (...args)=>Promise.resolve(fn(...args)).catch(e=>notice(
 $('start').onclick=act(start);$('replyForm').onsubmit=e=>{e.preventDefault();act(sendTurn)($('reply').value);};
 $('hints').onclick=e=>{if(e.target.dataset.reply)act(sendTurn)(e.target.dataset.reply);};
 $('retailer').onchange=()=>{call=null;sessionStorage.removeItem('tradevoice-call');stopVoice();voiceMsg('');render();};
-$('play').onclick=()=>{stopVoice();speak();};$('mode').onchange=()=>{stopVoice();voiceMsg('');render();};
-$('mic').onclick=act(async()=>{if($('mode').value==='local'){await localMic();return;}if(recognition||voiceLoop){stopVoice();voiceMsg('Listening stopped.');return;}voiceLoop=true;beginBrowser();});
+$('play').onclick=()=>{stopVoice();speak();};$('mode').onchange=()=>{modeChosen=true;stopVoice();voiceMsg('');render();};
+$('mic').onclick=act(async()=>{if($('mode').value==='local'){await localMic();return;}if($('mode').value==='sarvam'){if(capture||voiceLoop){stopVoice();voiceMsg('Listening stopped.');return;}voiceLoop=true;await sarvamListen();return;}if(recognition||voiceLoop){stopVoice();voiceMsg('Listening stopped.');return;}voiceLoop=true;beginBrowser();});
 document.querySelectorAll('[data-page]').forEach(b=>b.onclick=act(()=>navigate(b.dataset.page)));
 $('productSearch').oninput=drawCatalog;$('distributor').onchange=act(catalog);$('draw').onclick=act(drawScenarios);
 for(let i=0;i<136;i++){const b=document.createElement('b');const env=.18+.82*Math.abs(Math.sin(i*.045+.1)*Math.cos(i*.095));b.style.setProperty('--h',(3+54*env*(.27+.73*Math.abs(Math.sin(i*1.51))))+'px');b.style.setProperty('--d',(-i*.057)+'s');$('wave').append(b);}

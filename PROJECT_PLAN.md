@@ -86,6 +86,15 @@ Agreed on 8 December. The free-tier model evaluation and the held-out conversati
 | 9 Dec | Write D (business impact) and E (roadmap and scale to 500,000 outlets a day). | Done early (8 Dec): [D](docs/D_business_impact.md), [E](docs/E_roadmap.md). |
 | 9 Dec | README, demo script, combined PDF, final test run and plan update. | Done early (8 Dec): [README](README.md), [demo run sheet](docs/demo_script.md), [business-case.pdf](docs/business-case.pdf) (rebuild with `python3 docs/build_pdf.py`), 68 of 68 tests. Rerun after the microphone check. |
 
+**8 December evening: paid services allowed.** The user lifted the no-paid-services rule. Sarvam AI speech is added as an optional, key-gated path:
+
+- **Listening.** Saaras v4 speech-to-text, with language auto-detection and Marico brands as key terms, using hands-free pause detection.
+- **Speaking.** Bulbul v3 voices.
+- **Without a key.** The app runs as before.
+- **Key handling.** The key is read from `SARVAM_API_KEY` only and never stored or sent to the browser.
+- **Tests.** 9 new tests check the client and server routes against a local stand-in for the API. The total is 77 of 77.
+- **Next.** A live Sarvam call by the user, with their own key, is the next check. The rule engine still decides every basket change. A language model for unparsed turns remains a roadmap item until it can be evaluated.
+
 ## Stages and next decisions
 
 | Stage | Acceptance check | Status and next work |
