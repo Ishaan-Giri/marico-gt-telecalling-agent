@@ -16,15 +16,21 @@ Run from the project root with Python. Each test starts with a fresh temporary S
 python -B -m unittest discover -s tests -v
 ```
 
+Results after the 8 December conversation fixes (the morning baseline was 31 of 57):
+
 | Suite | Passed | Failed | What the result covers |
 |---|---:|---:|---|
 | [Workbook cases CS01–CS19](tests/test_workbook.py) | 19 | 0 | One scripted interaction per supplied row, including stock refusal, corrected read-back, human handoff and durable opt-out. |
-| [Interruption cases I1–I10](tests/test_interruptions.py), English | 4 | 6 | Passed I3, I8, I9 and I10. |
-| Same cases, Devanagari Hindi | 3 | 7 | Passed I3, I8 and I9. |
-| Same cases, Hinglish | 1 | 9 | Passed I8. |
-| [Demo replays](tests/test_demo.py) | 1 | 4 | A six-pack Hindi order confirmed at ₹1,056. The brief’s adapted dialogue, relevant small-bottle clarification, persistent price question and preferred-language check failed. |
+| [Interruption cases I1–I10](tests/test_interruptions.py), English | 10 | 0 | Was 4 of 10. |
+| Same cases, Devanagari Hindi | 10 | 0 | Was 3 of 10. |
+| Same cases, Hinglish | 10 | 0 | Was 1 of 10. |
+| [Demo replays](tests/test_demo.py) | 7 | 0 | Hindi six-pack order, the brief’s dialogue (two versions), relevant small-bottle clarification, price question that survives a pack clarification, Hindi kept through one English question, and a mid-order callback that records the draft. |
 | [Order controls](tests/test_demo.py) | 3 | 0 | Verified the calling window and suppression, idempotent confirmation, and two concurrent calls competing for the last available stock. |
-| **Total** | **31** | **26** | **57 independently runnable text scenarios.** |
+| **Total** | **59** | **0** | **59 independently runnable text scenarios.** |
+
+These scripts were visible while the fixes were made, so they show the agent meets its stated behaviour, not how it handles wordings nobody has tried. The held-out evaluation that would measure that is deferred to the roadmap.
+
+What changed: “confirm” during an offer no longer adds the offered item. Callback requests in English, Hindi and Hinglish (“agle hafte phone karna”) are recognised and keep any draft basket in the follow-up task. A complaint is logged and the order continues. Price questions and language switches no longer replace an open quantity question. Order lines and a price question in one turn are both handled. Hindi stays the call language unless the retailer asks to switch or speaks two English sentences in a row. Romanised Hindi numbers, “do” (two) versus “kar do” (do it), and size words (“small bottle”, “bada pack”) are understood.
 
 Failures are ordinary assertions. A failing run exits with a nonzero status and names the conversation and turn where the expectation first broke. To replay one failure:
 
@@ -70,8 +76,8 @@ Agreed on 8 December. The free-tier model evaluation and the held-out conversati
 
 | When | Work | Done |
 |---|---|---|
-| 8 Dec | Put the project under git (local only). | |
-| 8 Dec | Fix conversation failures in order: I4, I5, I1/I7, then I2/I6 and the remaining Hindi and Hinglish gaps. Rerun the full suite after each fix and update the baseline table. | |
+| 8 Dec | Put the project under git (local only). | Done |
+| 8 Dec | Fix conversation failures in order: I4, I5, I1/I7, then I2/I6 and the remaining Hindi and Hinglish gaps. Rerun the full suite after each fix and update the baseline table. | Done: 59 of 59 |
 | 8 Dec | Write B (architecture) and C (business logic). | |
 | 9 Dec morning | Live microphone check in Chrome, one Hindi and one English call (needs the user at the machine). Fix what breaks. | |
 | 9 Dec | Write D (business impact) and E (roadmap and scale to 500,000 outlets a day). | |
@@ -82,8 +88,8 @@ Agreed on 8 December. The free-tier model evaluation and the held-out conversati
 | Stage | Acceptance check | Status and next work |
 |---|---|---|
 | 1. Map the brief and data | Join the 100 retailers, 20 SKUs, 1,000 purchase-history rows and 200 distributor stock rows. | Implemented. Use the 19 scenarios actually present in the workbook. |
-| 2. Strengthen the conversation (A) | Pass I1–I10 in English, Hindi and Hinglish. Preserve the original request and basket through interruptions. | 8 of 30 interruption scripts pass. First fix I4, where “confirm” adds an optional product. Then fix I5, where the callback disappears, and I1/I7, where a question or language switch replaces a pending request. |
-| 3. Capture orders and handle exceptions (A) | Check SKU, pack, whole units and stock, read back the current basket, seek explicit confirmation and produce distributor JSON once. | Core order and stock controls pass the saved checks. Complaint continuation, combined outcomes and explicit read-back version binding still need work. |
+| 2. Strengthen the conversation (A) | Pass I1–I10 in English, Hindi and Hinglish. Preserve the original request and basket through interruptions. | All 30 interruption scripts pass. Still open: the complaint reply does not yet name the previous order from purchase history. |
+| 3. Capture orders and handle exceptions (A) | Check SKU, pack, whole units and stock, read back the current basket, seek explicit confirmation and produce distributor JSON once. | Core order and stock controls pass. Complaints continue the call, and callbacks and handoffs keep the draft basket. Confirmation is accepted only directly after a read-back, and every basket change triggers a fresh read-back. |
 | 4. Verify the operator console (A) | Complete one Hindi and one English microphone call, download the order and recover from a speech-service failure. | Text paths exercised through the engine. Live microphone, end-to-end browser operation and download remain to be verified. The header link targets the missing file `docs/business-case.pdf`. |
 | 5. Measure generalisation and naturalness | Score independently written, unseen conversations by language and scenario. Have a retailer-role reviewer improvise three live voice calls. | The saved suite is the development baseline. Build a separate labelled development set and reserve independent conversations for the final comparison. |
 | 6. Write the supporting submission (B–E) | B covers architecture, speech, language understanding, inventory and the path to 500,000 outlets/day. C explains when to call, what and how much to recommend, when to cross-sell and when to escalate. D defines the engagement, productivity, conversion, order value, assortment and cost measures. E specifies rollout stages, owners and pilot exit criteria. | No B–E files are present in `docs/`. Use a worked retailer example for C and distinguish measured outcomes from scale and economic assumptions in B, D and E. |
@@ -91,9 +97,9 @@ Agreed on 8 December. The free-tier model evaluation and the held-out conversati
 
 ## How to use the results
 
-- **First protect the order.** In R002’s six-pack test, “confirm” at the optional offer changes the draft from ₹1,056 to ₹1,524. Final commitment still needs another confirmation. Passing I4 means the offer cannot silently change that draft.
-- **Then preserve the conversation.** A complaint is logged and the basket remains in the stored call, but the call closes. A Livon price question followed by “50 ml” becomes a quantity prompt. Both need a way to resume the retailer’s open request. Resolve a small-bottle request with relevant choices and preserve the language preference through isolated English questions.
-- **Measure before adding a runtime model.** Label turns with their intents, SKU, pack, quantity, intended basket change and expected follow-up. Keep paraphrases of the same dialogue together when splitting development and evaluation data. Hold out independently written conversations from rule and prompt tuning. Compare completed tasks, lost requests, unintended basket changes and spoken response delay under the same conditions. The current 57 scripts are visible to developers and supply a regression baseline.
+- **The order is protected.** “Confirm” at the optional offer no longer changes R002’s ₹1,056 draft. It moves straight to the read-back.
+- **The conversation is preserved.** Complaints, price questions and language switches now return to the retailer’s open request instead of replacing it.
+- **Measure before adding a runtime model (roadmap).** Label turns with their intents, SKU, pack, quantity, intended basket change and expected follow-up. Keep paraphrases of the same dialogue together when splitting development and evaluation data. Hold out independently written conversations from rule and prompt tuning. Compare completed tasks, lost requests, unintended basket changes and spoken response delay under the same conditions. The current 57 scripts are visible to developers and supply a regression baseline.
 - **Rehearse with a microphone.** Listen for mistranscribed brands, pack sizes and quantities. Record transcript errors separately from interpretation failures and have the reviewer rate whether each reply answered the retailer naturally. The text results above measure neither speech accuracy nor retailer experience.
 
 ## Delivery boundaries

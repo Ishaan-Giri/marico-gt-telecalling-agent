@@ -27,6 +27,26 @@ class DemoReplays(RetailerCall):
         self.turn('order ka total batao')
         self.confirm({'P001': 15, 'P002': 10, 'P006': 10}, 'haan confirm kar dijiye')
 
+    def test_brief_dialogue_sizes_only_after_brand_mention(self):
+        # As in the brief: the retailer names the brand once, then gives only pack sizes.
+        self.turn('haan bataiye, parachute ka stock thoda kam hai')
+        self.assertTrue(self.call['verified'])
+        self.turn('500 ml ke 15 aur 200 ml ke 10 de dijiye')
+        self.basket({'P001': 15, 'P002': 10})
+        self.turn('nahi')
+        self.confirm({'P001': 15, 'P002': 10}, 'haan')
+
+    def test_callback_keeps_the_draft_for_follow_up(self):
+        self.identify()
+        self.turn('Parachute 500 ml ke 6 pack')
+        self.turn('abhi busy hoon, shaam ko phone karna', final=True)
+        self.assertEqual(self.call['outcome'], 'callback')
+        [(kind, note)] = self.tasks()
+        self.assertEqual(kind, 'callback')
+        self.assertIn('shaam ko phone karna', note)
+        self.assertIn('Parachute Coconut Oil 500 ml × 6', note)
+        self.assertEqual(self.orders(), [])
+
     def test_small_bottle_clarification_is_relevant(self):
         self.identify()
         reply = self.turn('Parachute small bottle')

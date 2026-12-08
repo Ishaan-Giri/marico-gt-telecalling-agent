@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from .data import connect, label, now, pack_json
 from .languages import LOCALES, TEXT
-from .nlu import PACK, CONFIRM, INDEX, NO, YES, clean, contains, ground, normalize, quantity
+from .nlu import PACK, CONFIRM, INDEX, NO, TERMS, YES, clean, contains, ground, normalize, quantity
 
 
 class Problem(Exception):
@@ -21,14 +21,21 @@ LANG_NAMES = {'हिंदी':'Hindi','हिन्दी':'Hindi','अंग�
 LANG_NAMES.update({l.lower():l for l in LOCALES})
 
 
+QUESTIONS = ('price','stock')
+ENGLISH = re.compile(r"\b(?:i|we|please|want|send|would|like|can|you|what|is|price|need|give|me|the|make|it|order|packs)\b")
+
+
 def language_in(text):
+    """A language the retailer names explicitly ("Speak English", "हिंदी में बोलिए")."""
     for alias,lang in LANG_NAMES.items():
         if contains(text,alias):
             return lang
-    # Let a complete English request switch a regional conversation without a menu.
-    if len(re.findall(r"\b(?:i|we|please|want|send|would|like|can|you|what|is|price|need|give|me|the|make|it|order|packs)\b",text))>=3:
-        return 'English'
     return None
+
+
+def english_turn(text):
+    """A whole sentence in English. Retailers mix in English words, so one such turn is not a preference."""
+    return not re.search(r'[^\x00-\x7f₹’]',text) and len(ENGLISH.findall(text.lower()))>=3
 
 
 def say(s,key,**values):
@@ -202,53 +209,125 @@ class Desk:
         p=self.cat.products[sku]
         return say(s,'price',name=label(p),price=p['Distributor_Billing_Price_INR'],mrp=p['MRP_INR'],available=self.stock(db,s,sku))
 
-    def respond(self,db,s,raw,confidence):
+    def resume(self,s):
+        """Return to whatever the retailer still owes an answer to."""
+        phase,pending=s['phase'],s['pending']
+        products=self.cat.products
+        if phase in ('quantity','alternative') and pending:
+            return say(s,'quantity',name=label(products[pending[0]]))
+        if phase=='disambiguate' and pending:
+            return say(s,'ambiguous',items=', '.join(label(products[k]) for k in pending))
+        if phase=='suggestion' and s['offered']:
+            return say(s,'history',**s['offered'])
+        if s['cart']:
+            return self.review(s)
+        s.update(phase='shopping',pending=[],offered=None)
+        return say(s,'need')
+
+    def answer_questions(self,db,s,raw,confidence):
+        """Split "send X and Y. What does Z cost?" into its order and its question."""
+        sentences=[x for x in re.split(r'(?<=[.?!।])\s+',raw.strip()) if clean(x)]
+        if len(sentences)<2:
+            return None
+        asks=[x for x in sentences if INDEX.predict(clean(x)) in QUESTIONS]
+        rest=[x for x in sentences if x not in asks]
+        if not asks or not rest:
+            return None
+        answers=[]
+        for question in asks:
+            ids,_,_=ground(normalize(question),self.cat.products)
+            if len(ids)==1:
+                answers.append(self.quote(db,s,ids[0]))
+            elif ids:
+                answers.append(say(s,'options',items=', '.join(label(self.cat.products[k]) for k in ids)))
+        # Answer first, then let the order part end the turn with its own question.
+        return ' '.join(answers+[self.respond(db,s,' '.join(rest),confidence,nested=True)])
+
+    def respond(self,db,s,raw,confidence,nested=False):
         t=clean(raw)
         # Treat uncertain speech as untrusted, even if its transcript sounds affirmative.
         if confidence is not None and confidence<0.65:
             return self.unsure(db,s)
-        lang=language_in(t)
-        if lang:
-            s['language']=lang
+        if not nested:
+            lang=language_in(t)
+            if lang:
+                s['language']=lang
+                s['english_turns']=0
+            elif english_turn(raw):
+                # Two English sentences in a row is a preference; one is ordinary code-mixing.
+                s['english_turns']=s.get('english_turns',0)+1
+                if s['english_turns']>=2:
+                    s['language']='English'
+            else:
+                s['english_turns']=0
+            if self.blocked(db,s['retailer']):
+                return self.close(db,s,'opt_out','stop')
         intent=INDEX.predict(t)
-        if self.blocked(db,s['retailer']):
-            return self.close(db,s,'opt_out','stop')
+        if intent=='complaint' and s['verified']:
+            # Log it for a person, then carry on with the order the retailer was placing.
+            db.execute('INSERT INTO tasks(call_id,kind,note,created) VALUES(?,?,?,?)',(s['id'],'complaint',raw,now()))
+            return say(s,'complaint')+' '+self.resume(s)
+        if intent=='decline' and s['cart']:
+            # "Nothing more" with a draft basket means finish, not abandon.
+            s.update(offered=None,pending=[])
+            return self.review(s)
         if intent in ('stop','wrong','callback','complaint','human','insight','decline'):
             kind,key={'stop':('opt_out','stop'),'wrong':('wrong_contact','wrong'),'decline':('declined','bye')}.get(intent,(intent,intent))
-            return self.close(db,s,kind,key,raw if intent in ('callback','complaint','human','insight') else None)
+            detail=raw
+            if intent in ('callback','human') and s['cart']:
+                # Whoever follows up should see the order the retailer had started.
+                detail+=' | Draft: '+', '.join(f"{x['product']} {x['pack']} × {x['quantity']}" for x in self.lines(s))
+            return self.close(db,s,kind,key,detail if intent in ('callback','complaint','human','insight') else None)
         if intent=='repeat':
             return self.unsure(db,s)
         yes=t in YES or t in CONFIRM
         no=t in NO
+        # "Confirm" approves the order so far; it is not a yes to an optional product.
+        confirm_only=t in CONFIRM and t not in YES
         explicit_lang=any(contains(t,a) for a in LANG_NAMES)
         if s['phase']=='identity':
-            if no:
+            words=t.replace(',',' ').split()
+            refused=any(w in NO for w in words)
+            # "haan bataiye, parachute ka stock kam hai": an affirmative opening counts as consent.
+            affirm=t in YES or bool(re.fullmatch(r"yes[, ]+(?:i am|this is|i'm|speaking|i have time|now is fine|go ahead|that.s right).*",t)) \
+                or (bool(words) and (words[0] in YES or ' '.join(words[:2]) in YES) and not refused)
+            if no or (refused and not affirm):
                 return self.close(db,s,'declined','bye')
-            if t not in YES and not re.fullmatch(r"yes[, ]+(?:i am|this is|i'm|speaking|i have time|now is fine|go ahead|that.s right).*",t):
+            if not affirm:
                 return say(s,'verify',shop=self.cat.retailers[s['retailer']]['Retailer_Name'])
             s.update(verified=True,phase='shopping',unclear=0)
             offers=self.cat.offers(db,s['retailer'])
+            mentioned=set(re.findall('[a-z]+',normalize(raw)))&TERMS
+            if mentioned:
+                # Lead with the brand the retailer just said is running low.
+                offers=[o for o in offers if mentioned & set(normalize(o['name']).split())] or offers
             if offers:
                 o=offers[0]
                 s.update(phase='suggestion',offered=o,pending=[o['sku']])
                 return say(s,'history',**o)
             return say(s,'need')
+        if not nested:
+            combined=self.answer_questions(db,s,raw,confidence)
+            if combined:
+                return combined
         if intent=='discount':
             s.update(phase='shopping',pending=[],offered=None)
             return say(s,'discount')
         if intent=='summary':
             return self.review(s)
         if explicit_lang and not any(contains(t,b) for b in ('parachute','saffola','order','livon','nihar','पैराशूट','सफोला')):
-            if s['cart']:
-                return say(s,'switched')+' '+self.review(s)
-            if s['offered']:
-                return say(s,'switched')+' '+say(s,'history',**s['offered'])
-            return say(s,'switched')+' '+say(s,'need')
+            # Switching language must not drop the question the retailer was answering.
+            return say(s,'switched')+' '+self.resume(s)
         phase=s['phase']
+        carried=s.pop('asking',None) if phase=='disambiguate' else None
+        s.pop('asking',None)
         if yes:
             s['unclear']=0
             if phase=='review':
                 return self.commit(db,s)
+            if phase in ('suggestion','cross') and s['offered'] and confirm_only:
+                s.update(offered=None,pending=[])
+                return self.review(s)
             if phase in ('suggestion','cross') and s['offered']:
                 o=s['offered']
                 err=self.validate(db,s,o['sku'],o['qty'])
@@ -286,6 +365,10 @@ class Desk:
         staged={}
         for part in parts:
             ids,remainder,named=ground(part,self.cat.products,prior)
+            if not ids and prior and PACK.search(part) and not set(re.findall('[a-z]+',part))&TERMS:
+                # "500 ml ke 15" after a Parachute suggestion: look across that brand's packs.
+                brand=self.cat.products[prior[0]]['Brand']
+                ids,remainder,named=ground(part,self.cat.products,[k for k,v in self.cat.products.items() if v['Brand']==brand])
             if phase=='disambiguate' and named:
                 narrowed = [k for k in ids if k in prior]
                 if narrowed:
@@ -297,15 +380,23 @@ class Desk:
                 return self.unsure(db,s)
             if intent=='packs':
                 return say(s,'options',items=', '.join(label(self.cat.products[k]) for k in ids if self.stock(db,s,k)>0) or '0')
+            ask=intent if intent in QUESTIONS else carried
             if len(ids)>1:
                 s.update(phase='disambiguate',pending=ids,offered=None)
+                if ask:
+                    s['asking']=ask  # "Price of Livon?" -> "50 ml" should still get a price.
                 return say(s,'ambiguous',items=', '.join(label(self.cat.products[k]) for k in ids))
             sku=ids[0]
             p=self.cat.products[sku]
-            if intent in ('price','stock'):
+            if ask:
+                reply=self.quote(db,s,sku)
+                interrupted=s['pending'][0] if phase=='quantity' and s['pending'] else None
+                if interrupted and interrupted!=sku:
+                    # Answer the side question, then return to the quantity still owed.
+                    return reply+' '+say(s,'quantity',name=label(self.cat.products[interrupted]))
                 # A "yes" to a product question must never confirm an earlier read-back.
                 s.update(phase='quantity',pending=[sku],offered=None)
-                return self.quote(db,s,sku)
+                return reply
             if intent=='remove':
                 if sku in s['cart']:
                     del s['cart'][sku]
@@ -316,7 +407,7 @@ class Desk:
                 return say(s,'boxes')
             if not named:
                 # An unseen product name must never inherit a previously mentioned SKU.
-                allowable = set('yes okay ok please send give me i we want need take make change it that the to actually from instead revised revise quantity only just of units unit pieces piece packs pack bottles bottle sachets more add another kar do de dijiye dena bhej'.split())
+                allowable = set('yes okay ok please send give me i we want need take make change it that the to actually from instead revised revise quantity only just of units unit pieces piece packs pack packet packets bottles bottle sachets more add another kar do de dijiye dena bhej bhejo bhejna bhejdo kardo dedo karo oil tel ke ka ki wala wale wali chahiye bhi sirf haan ji small big large chhota chhoti bada badi'.split())
                 leftovers = set(re.findall('[a-z]+',remainder)) - allowable
                 if leftovers or (not re.search(r'\d',remainder) and phase not in ('disambiguate','quantity')):
                     return self.unsure(db,s)

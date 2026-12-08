@@ -22,33 +22,34 @@ NUMBERS = {
  '1':'one ek एक এক ஒன்று ఒకటి એક ಒಂದು ഒന്ന് ଏକ', '2':'two दो दोन দুই இரண்டு రెండు બે ಎರಡು രണ്ട് ଦୁଇ',
  '3':'three teen तीन তিন மூன்று మూడు ત્રણ ಮೂರು മൂന്ന് ତିନି', '4':'four chaar चार চার நான்கு నాలుగు ચાર ನಾಲ್ಕು നാല് ଚାରି',
  '5':'five paanch पांच पाँच पाच পাঁচ ஐந்து ఐదు પાંચ ಐದು അഞ്ച് ପାଞ୍ଚ', '6':'six chhe छः छह सहा ছয় ஆறு ఆరు છ ಆರು ആറ് ଛଅ',
- '7':'seven सात সাত ஏழு ఏడు સાત ಏಳು ഏഴ് ସାତ', '8':'eight आठ আট எட்டு ఎనిమిది આઠ ಎಂಟು എട്ട് ଆଠ',
- '9':'nine नौ নয় ஒன்பது తొమ్మిది નવ ಒಂಬತ್ತು ഒമ്പത് ନଅ', '10':'ten das दस दहा দশ பத்து పది દસ ಹತ್ತು പത്ത് ଦଶ',
- '11':'eleven ग्यारह', '12':'twelve dozen दर्जन बारह बारा ডজন டஜன் డజను ડઝન ಡಜನ್ ഡസൻ ଡଜନ',
- '13':'thirteen तेरह', '14':'fourteen चौदह', '15':'fifteen पंद्रह पन्द्रह pandrah',
- '16':'sixteen सोलह','17':'seventeen सत्रह','18':'eighteen अठारह','19':'nineteen उन्नीस','20':'twenty बीस',
- '24':'चौबीस','25':'पच्चीस','30':'thirty तीस','40':'forty चालीस','50':'fifty पचास'
+ '7':'seven saat सात সাত ஏழு ఏడు સાત ಏಳು ഏഴ് ସାତ', '8':'eight aath आठ আট எட்டு ఎనిమిది આઠ ಎಂಟು എട്ട് ଆଠ',
+ '9':'nine nau नौ নয় ஒன்பது తొమ్మిది નવ ಒಂಬತ್ತು ഒമ്പത് ନଅ', '10':'ten das dus दस दहा দশ பத்து పది દસ ಹತ್ತು പത്ത് ଦଶ',
+ '11':'eleven gyarah ग्यारह', '12':'twelve dozen darjan barah दर्जन बारह बारा ডজন டஜன் డజను ડઝન ಡಜನ್ ഡസൻ ଡଜନ',
+ '13':'thirteen terah तेरह', '14':'fourteen chaudah चौदह', '15':'fifteen पंद्रह पन्द्रह pandrah pandra',
+ '16':'sixteen solah सोलह','17':'seventeen satrah सत्रह','18':'eighteen atharah अठारह','19':'nineteen unnees उन्नीस',
+ '20':'twenty bees बीस','24':'chaubees चौबीस','25':'pachchees pachees पच्चीस','30':'thirty tees तीस',
+ '40':'forty chaalees chalis चालीस','50':'fifty pachaas pachas पचास'
 }
 PHRASES = {
- 'stop':"do not call again|don't call me again|never call me|remove my number|stop calling|do not call|फोन मत करना|दोबारा कॉल मत|फोन करू नका|ফোন করবেন না|அழைக்க வேண்டாம்|ફોન ન કરશો|కాల్ చేయవద్దు|ಕರೆ ಬೇಡ|വിളിക്കരുത്|ଫୋନ କରନ୍ତୁ ନାହିଁ|ফোন নকৰিব",
+ 'stop':"do not call again|don't call me again|never call me|remove my number|stop calling|do not call|phone mat karna|phone mat karo|call mat karna|call mat karo|dobara phone mat|dobara call mat|फोन मत करना|दोबारा कॉल मत|फोन करू नका|ফোন করবেন না|அழைக்க வேண்டாம்|ફોન ન કરશો|కాల్ చేయవద్దు|ಕರೆ ಬೇಡ|വിളിക്കരുത്|ଫୋନ କରନ୍ତୁ ନାହିଁ|ফোন নকৰিব",
  'wrong':"wrong number|wrong retailer|not the owner|not the named retailer|not my shop|गलत नंबर|गलत दुकान|चुकीचा नंबर|ভুল নম্বর|தவறான எண்|ખોટો નંબર|తప్పు నంబర్|ತಪ್ಪು ಸಂಖ್ಯೆ|തെറ്റായ നമ്പർ|ଭୁଲ ନମ୍ବର",
- 'complaint':"complaint|incorrect previous order|wrong quantity|last order was wrong|last order arrived with the wrong quantity|damaged delivery|missing delivery|short delivery|was charged twice|शिकायत|गलत सामान|तक्रार|অভিযোগ|புகார்|ફરિયાદ|ఫిర్యాదు|ದೂರು|പരാതി|ଅଭିଯୋଗ",
- 'callback':"call me back|call back|callback|call after|call tomorrow|call later|i am busy|I'm busy|व्यस्त|बाद में|फिर फोन|नंतर फोन|পরে ফোন|পিছত ফোন|பிறகு அழை|પછી ફોન|తర్వాత కాల్|ನಂತರ ಕರೆ|പിന്നെ വിളി|ପରେ ଫୋନ",
- 'human':"human|representative|sales rep|speak to a person|agent se baat|प्रतिनिधि|प्रतिनिधी|প্রতিনিধি|பிரதிநிதி|પ્રતિનિધિ|ప్రతినిధి|ಪ್ರತಿನಿಧಿ|പ്രതിനിധി|ପ୍ରତିନିଧି",
- 'discount':"discount|special rate|scheme|extra margin|छूट|सवलत|ছাড়|ரியாயத்து|சலுகை|છૂટ|రాయితీ|ರಿಯಾಯಿತಿ|ഇളവ്|ରିହାତି|ৰেহাই",
+ 'complaint':"complaint|incorrect previous order|wrong quantity|last order was wrong|last order arrived with the wrong quantity|damaged delivery|missing delivery|short delivery|was charged twice|complain|shikayat|maal kam aaya|kam maal aaya|galat maal|galat order aaya|शिकायत|गलत सामान|तक्रार|অভিযোগ|புகார்|ફરિયાદ|ఫిర్యాదు|ದೂರು|പരാതി|ଅଭିଯୋଗ",
+ 'callback':"call me back|call back|callback|call after|call tomorrow|call later|call me tomorrow|call me later|call me next week|call next week|call me on|i am busy|I'm busy|busy hoon|busy hu|abhi busy|agle hafte|agle week|kal phone|kal call|baad mein phone|baad me phone|baad mein call|baad me call|phone karna|phone kar dena|call karna|call kar dena|व्यस्त|बाद में|फिर फोन|अगले हफ्ते|अगले हफ़्ते|कल फोन|फोन करना|फोन कर देना|नंतर फोन|পরে ফোন|পিছত ফোন|பிறகு அழை|પછી ફોન|తర్వాత కాల్|ನಂತರ ಕರೆ|പിന്നെ വിളി|ପରେ ଫୋନ",
+ 'human':"human|representative|sales rep|speak to a person|agent se baat|insaan se baat|kisi aadmi se baat|salesman se baat|प्रतिनिधि|प्रतिनिधी|প্রতিনিধি|பிரதிநிதி|પ્રતિનિધિ|ప్రతినిధి|ಪ್ರತಿನಿಧಿ|പ്രതിനിധി|ପ୍ରତିନିଧି",
+ 'discount':"discount|special rate|scheme|extra margin|chhoot|chhut|छूट|सवलत|ছাড়|ரியாயத்து|சலுகை|છૂટ|రాయితీ|ರಿಯಾಯಿತಿ|ഇളവ്|ରିହାତି|ৰেহাই",
  'insight':"competitor|other brand promotion|rival brand|दूसरे ब्रांड|प्रतिस्पर्धी",
- 'decline':"not interested|no order today|don't need anything|do not need anything|nothing today|fully stocked|stocked up|no thanks goodbye|अभी नहीं चाहिए|ऑर्डर नहीं चाहिए|नको आहे|কিছু লাগবে না|எதுவும் வேண்டாம்|ઓર્ડર નથી|ఆర్డర్ వద్దు|ಆರ್ಡರ್ ಬೇಡ|ഓർഡർ വേണ്ട|ଅର୍ଡର ଦରକାର ନାହିଁ",
- 'summary':"review|read back|readback|checkout|check out|summary|that's all|that is all|place my order|finish order|ऑर्डर सुनाओ|कुल बताओ|सारांश|হিসাব|மொத்தம்|કુલ|మొత్తం|ಒಟ್ಟು|ആകെ|ମୋଟ|মুঠ",
- 'repeat':"unclear|could not hear|can't hear|repeat please|सुनाई नहीं|दोहराइए",
- 'price':"price|cost|mrp|billing rate|how much does|what rate|भाव|दाम|कीमत|किंमत|দাম|விலை|ભાવ|ధర|ದರ|വില|ଦର",
- 'stock':"available|do you have|availability|how many left|in stock|stock status|स्टॉक कितना|उपलब्ध|মজুত|கையிருப்பு|ઉપલબ્ધ|అందుబాటులో|ಲಭ್ಯ|ലഭ്യമാണോ|ଉପଲବ୍ଧ",
- 'packs':"pack sizes|which packs|what sizes|catalog|catalogue|pack options|कौन से पैक|कौन सा पैक",
- 'remove':"remove|drop the|delete|हटा|निकाल|বাদ দিন|நீக்கு|કાઢો|తొలగించు|ತೆಗೆದು|നീക്കൂ|ହଟାନ୍ତୁ",
- 'uncertain':"a few|some more|few more than last time|couple more|थोड़े|कुछ और|कुछ पैक",
+ 'decline':"not interested|no order today|don't need anything|do not need anything|nothing today|fully stocked|stocked up|no thanks goodbye|kuch nahi chahiye|abhi kuch nahi|order nahi chahiye|nahi chahiye abhi|abhi nahi chahiye|अभी नहीं चाहिए|ऑर्डर नहीं चाहिए|नको आहे|কিছু লাগবে না|எதுவும் வேண்டாம்|ઓર્ડર નથી|ఆర్డర్ వద్దు|ಆರ್ಡರ್ ಬೇಡ|ഓർഡർ വേണ്ട|ଅର୍ଡର ଦରକାର ନାହିଁ",
+ 'summary':"review|read back|readback|checkout|check out|summary|that's all|that is all|place my order|finish order|total batao|total bata do|total kitna|order sunao|order batao|bas itna hi|bas itna|ऑर्डर सुनाओ|कुल बताओ|सारांश|হিসাব|மொத்தம்|કુલ|మొత్తం|ಒಟ್ಟು|ആകെ|ମୋଟ|মুঠ",
+ 'repeat':"unclear|could not hear|can't hear|repeat please|samajh nahi aaya|phir se bolo|dobara bolo|सुनाई नहीं|दोहराइए",
+ 'price':"price|cost|mrp|billing rate|how much does|what rate|daam|dam kya|rate kya|kya rate|ka rate|rate batao|kitne ka|kitne ki|keemat|kimat|bhav|भाव|दाम|कीमत|किंमत|দাম|விலை|ભાવ|ధర|ದರ|വില|ଦର",
+ 'stock':"available|do you have|availability|how many left|in stock|stock status|milega kya|available hai|स्टॉक कितना|उपलब्ध|মজুত|கையிருப்பு|ઉપલબ્ધ|అందుబాటులో|ಲಭ್ಯ|ലഭ്യമാണോ|ଉପଲବ୍ଧ",
+ 'packs':"pack sizes|which packs|what sizes|catalog|catalogue|pack options|kaun sa pack|kaunsa pack|kaun se pack|कौन से पैक|कौन सा पैक",
+ 'remove':"remove|drop the|delete|hata do|hatao|hata|nikal do|nikalo|हटा|निकाल|বাদ দিন|நீக்கு|કાઢો|తొలగించు|ತೆಗೆದು|നീക്കൂ|ହଟାନ୍ତୁ",
+ 'uncertain':"a few|some more|few more than last time|couple more|thoda zyada|thode aur|kuch zyada|thoda aur|थोड़े|कुछ और|कुछ पैक",
 }
-YES = "yes|yeah|yep|sure|ok|okay|yes please|that's right|speaking|yes speaking|this is the owner|haan|han|हाँ|हां|जी|जी हाँ|जी हां|हो|হ্যাঁ|হয়|ஆம்|ஆமாம்|అవును|ಹೌದು|അതെ|હા|ହଁ".split('|')
-NO = "no|no thanks|no thank you|skip|skip it|no more|nahi|नहीं|नही|नको|না|নালাগে|இல்லை|కాదు|వద్దు|ಬೇಡ|ಇಲ್ಲ|ഇല്ല|ના|ନା".split('|')
-CONFIRM = "confirm|confirm order|confirm the order|i confirm|yes confirm|yes confirm the order|place the order|yes place it|place it|go ahead|confirmed|haan confirm kar dijiye|पक्का कर दीजिए|पक्का|ऑर्डर पक्का करें|पुष्टि करें|खात्री करा|নিশ্চিত করুন|নিশ্চিত কৰক|உறுதி செய்|ખાતરી કરો|ఖరారు చేయండి|ಖಚಿತಪಡಿಸಿ|ഉറപ്പിക്കുക|ନିଶ୍ଚିତ କରନ୍ତୁ".split('|')
+YES = "yes|yeah|yep|sure|ok|okay|yes please|that's right|speaking|yes speaking|this is the owner|haan|han|haa|haanji|haan ji|ji haan|ji|bilkul|theek hai|thik hai|बिल्कुल|ठीक है|हाँ जी|हाँ|हां|जी|जी हाँ|जी हां|हो|হ্যাঁ|হয়|ஆம்|ஆமாம்|అవును|ಹೌದು|അതെ|હા|ହଁ".split('|')
+NO = "no|no thanks|no thank you|skip|skip it|no more|nahi|nahin|nahi chahiye|nahi ji|नहीं|नही|नको|না|নালাগে|இல்லை|కాదు|వద్దు|ಬೇಡ|ಇಲ್ಲ|ഇല്ല|ના|ନା".split('|')
+CONFIRM = "confirm|confirm order|confirm the order|i confirm|yes confirm|yes confirm the order|place the order|yes place it|place it|go ahead|confirmed|haan confirm kar dijiye|confirm kar do|confirm kar dijiye|confirm karo|haan confirm|order confirm|pakka|pakka kar do|haan pakka|order pakka|पक्का कर दीजिए|पक्का|ऑर्डर पक्का करें|पुष्टि करें|खात्री करा|নিশ্চিত করুন|নিশ্চিত কৰক|உறுதி செய்|ખાતરી કરો|ఖరారు చేయండి|ಖಚಿತಪಡಿಸಿ|ഉറപ്പിക്കുക|ନିଶ୍ଚିତ କରନ୍ତୁ".split('|')
 
 def clean(s):
     return re.sub(r'\s+', ' ', unicodedata.normalize('NFKC',s).lower().replace('’',"'")).strip(" \t.,!?।;:")
@@ -97,10 +98,25 @@ def normalize(text):
     text = re.sub(r'\b(twenty|thirty|forty|fifty)[ -](one|two|three|four|five|six|seven|eight|nine)\b',
                   lambda m:str(int(WORDS[m[1]])+int(WORDS[m[2]])),text)
     text = re.sub(r'\b(\d+|two|three|four|five)\s+dozen\b',lambda m:str(12*int(WORDS.get(m[1],m[1]))),text)
+    # Hindi "do"/"दो" is both the number two and the verb ending "give/do" ("bhej do", "kar do").
+    # Fuse the verb form so only the numeral survives as a quantity.
+    text = re.sub(r'(?<!\S)(kar|de|bhej|hata|nikal|rakh|likh|bata)\s+do(?!\S)', r'\1do', text)
+    text = re.sub(r'(?<!\S)(कर|दे|भेज|हटा|निकाल|रख|लिख|बता)\s+दो(?!\S)', r'\1दो', text)
+    text = re.sub(r'(?<!\S)do(?=\s+(?:pack|packs|packet|packets|piece|pieces|peti|dabba|bottle|bottles|litre|liter|kg)\b)', '2', text)
+    text = re.sub(r'(?<!\S)(ke|ka|ki)\s+do(?!\S)', r'\1 2', text)
     return ' '.join(WORDS.get(token,token) for token in re.findall(r"[^\s,!?।;:]+",text))
 
 PACK = re.compile(r'(?<![\w.])(\d+(?:\.\d+)?)\s*(ml|litre|kg|g)\b',re.I)
 TERMS = set("parachute saffola livon set wet nihar gold active coconut jasmine aloe oats masala serum hair gel deodorant cream honey peanut butter naturals".split())
+SMALL = re.compile(r'\b(?:small|smaller|smallest|chhota|chota|chhoti|choti|chhote|chote)\b|छोटा|छोटी|छोटे')
+LARGE = re.compile(r'\b(?:big|bigger|biggest|large|larger|largest|bada|badi|bade|bara|bari)\b|बड़ा|बड़ी|बड़े|बडा|बडी')
+BOTTLE = re.compile(r'\b(?:bottle|bottles|botal)\b|बोतल')
+
+def volume(product):
+    """Pack size in ml or g, so packs of one product can be compared."""
+    amount, unit = product['Pack_Size'].split()
+    return float(amount) * (1000 if unit in ('litre','kg') else 1)
+
 def ground(text, products, prior=None):
     """Return matching SKUs and remaining utterance after removing pack specifications."""
     code = re.findall(r'\bp\s*0\d{2}\b',text)
@@ -111,6 +127,16 @@ def ground(text, products, prior=None):
     pool = list(products) if words else list(prior or [])
     for word in words:
         pool = [sku for sku in pool if word in normalize(products[sku]['Product_Name']).split()]
+    # "Small bottle" / "chhota wala": liquids only for bottles, then the smallest (or largest) pack of each product.
+    if pool and BOTTLE.search(text):
+        pool = [s for s in pool if products[s]['Pack_Size'].split()[1] in ('ml','litre')] or pool
+    for size_word, pick in ((SMALL,min),(LARGE,max)):
+        if pool and size_word.search(text):
+            groups = {}
+            for sku in pool:
+                groups.setdefault(products[sku]['Product_Name'],[]).append(sku)
+            pool = [pick(group, key=lambda k: volume(products[k])) for group in groups.values()]
+            words = words or {'size'}
     pack = PACK.search(text)
     if pack:
         unit = pack[2]
