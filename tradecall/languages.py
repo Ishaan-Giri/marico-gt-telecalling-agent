@@ -1,7 +1,7 @@
 """Spoken prompts. Catalog names and pack sizes retain their workbook identity."""
 LOCALES = dict(English='en-IN', Hindi='hi-IN', Tamil='ta-IN', Gujarati='gu-IN', Marathi='mr-IN',
                Telugu='te-IN', Kannada='kn-IN', Malayalam='ml-IN', Bengali='bn-IN', Odia='or-IN', Assamese='as-IN')
-KEYS = """greet verify need history quantity added summary placed ambiguous clarify boxes stock alternative price cross trade discount callback complaint human bye stop wrong repeat empty insight options removed switched multi previous intro out offer_callback same converted cancelled held line packs shelf""".split()
+KEYS = """greet verify need history quantity added summary placed ambiguous clarify boxes stock alternative price cross trade discount callback complaint human bye stop wrong repeat empty insight options removed switched multi previous intro out offer_callback same converted cancelled held line packs shelf place_now""".split()
 TEXT = {}
 def language(name, text):
     lines = text.strip().splitlines()
@@ -50,6 +50,7 @@ Sure, I haven’t placed the order yet. I can wait while you check, or call you 
 {qty} packs of {name} for ₹{value}
 {qty} packs of {name}
 Noted: you have {qty} packs of {name} left.
+Shall I place this order now? Please say yes or no.
 """)
 language('Hindi', """
 नमस्ते, मैं मारिको की एआई बिक्री सहायक हूँ। क्या मेरी बात {shop} से हो रही है और आपके पास दो मिनट हैं?
@@ -93,6 +94,7 @@ language('Hindi', """
 {name} के {qty} पैक, कीमत ₹{value}
 {name} के {qty} पैक
 नोट कर लिया: आपके पास {name} के {qty} पैक बचे हैं।
+क्या मैं यह ऑर्डर अभी पक्का कर दूँ? कृपया हाँ या ना कहिए।
 """)
 language('Tamil', """
 வணக்கம். நான் மாரிகோவின் தானியங்கி விற்பனை உதவியாளர். இது {shop} தானா? இப்போது பேசலாமா?
@@ -136,6 +138,7 @@ language('Tamil', """
 {name}, {qty} பேக், விலை ₹{value}
 {name}, {qty} பேக்
 குறித்துக்கொண்டேன்: உங்களிடம் {name}, {qty} பேக் மீதம் உள்ளது.
+இந்த ஆர்டரை இப்போது உறுதி செய்யட்டுமா? ஆம் அல்லது இல்லை என்று சொல்லுங்கள்.
 """)
 language('Marathi', """
 नमस्कार, मी मारिकोची स्वयंचलित विक्री सहाय्यक आहे. हे {shop} आहे का? आता बोलायला वेळ आहे का?
@@ -179,6 +182,7 @@ language('Marathi', """
 {name} चे {qty} पॅक, किंमत ₹{value}
 {name} चे {qty} पॅक
 नोंद केली: तुमच्याकडे {name} चे {qty} पॅक शिल्लक आहेत.
+ही ऑर्डर आता नक्की करू का? कृपया हो किंवा नाही सांगा.
 """)
 language('Gujarati', """
 નમસ્તે, હું મારિકોની સ્વચાલિત વેચાણ સહાયક છું. શું આ {shop} છે અને અત્યારે વાત થઈ શકે?
@@ -222,6 +226,7 @@ language('Gujarati', """
 {name} ના {qty} પેક, કિંમત ₹{value}
 {name} ના {qty} પેક
 નોંધ્યું: તમારી પાસે {name} ના {qty} પેક બાકી છે.
+આ ઓર્ડર હમણાં પાકો કરું? કૃપા કરીને હા કે ના કહો.
 """)
 language('Telugu', """
 నమస్కారం, నేను మారికో ఆటోమేటెడ్ సేల్స్ సహాయకురాలిని. ఇది {shop} కదా? ఇప్పుడు మాట్లాడవచ్చా?
@@ -265,6 +270,7 @@ language('Telugu', """
 {name}, {qty} ప్యాకులు, ధర ₹{value}
 {name}, {qty} ప్యాకులు
 నోట్ చేసుకున్నాను: మీ దగ్గర {name}, {qty} ప్యాకులు మిగిలి ఉన్నాయి.
+ఈ ఆర్డర్‌ను ఇప్పుడు ఖరారు చేయమంటారా? దయచేసి అవును లేదా కాదు చెప్పండి.
 """)
 language('Kannada', """
 ನಮಸ್ಕಾರ, ನಾನು ಮಾರಿಕೋದ ಸ್ವಯಂಚಾಲಿತ ಮಾರಾಟ ಸಹಾಯಕಿ. ಇದು {shop} ಅಲ್ಲವೇ? ಈಗ ಮಾತನಾಡಬಹುದೇ?
@@ -308,6 +314,7 @@ language('Kannada', """
 {name}, {qty} ಪ್ಯಾಕ್, ಬೆಲೆ ₹{value}
 {name}, {qty} ಪ್ಯಾಕ್
 ಗಮನಿಸಿದೆ: ನಿಮ್ಮ ಬಳಿ {name}, {qty} ಪ್ಯಾಕ್ ಉಳಿದಿದೆ.
+ಈ ಆರ್ಡರ್ ಅನ್ನು ಈಗ ಖಚಿತಪಡಿಸಲೇ? ದಯವಿಟ್ಟು ಹೌದು ಅಥವಾ ಇಲ್ಲ ಎಂದು ಹೇಳಿ.
 """)
 language('Malayalam', """
 നമസ്കാരം, ഞാൻ മാരിക്കോയുടെ ഓട്ടോമാറ്റിക് വിൽപ്പന സഹായി. ഇത് {shop} ആണോ? ഇപ്പോൾ സംസാരിക്കാമോ?
@@ -351,6 +358,7 @@ language('Malayalam', """
 {name}, {qty} പാക്ക്, വില ₹{value}
 {name}, {qty} പാക്ക്
 ശ്രദ്ധിച്ചു: നിങ്ങളുടെ പക്കൽ {name}, {qty} പാക്ക് ബാക്കിയുണ്ട്.
+ഈ ഓർഡർ ഇപ്പോൾ ഉറപ്പിക്കട്ടേ? ദയവായി അതെ അല്ലെങ്കിൽ ഇല്ല എന്ന് പറയൂ.
 """)
 language('Bengali', """
 নমস্কার, আমি মারিকোর স্বয়ংক্রিয় বিক্রয় সহকারী। এটি কি {shop}? এখন কথা বলা যাবে?
@@ -394,6 +402,7 @@ language('Bengali', """
 {name} এর {qty} প্যাক, দাম ₹{value}
 {name} এর {qty} প্যাক
 লিখে নিলাম: আপনার কাছে {name} এর {qty} প্যাক বাকি আছে।
+এই অর্ডারটি এখন নিশ্চিত করব? দয়া করে হ্যাঁ বা না বলুন।
 """)
 language('Odia', """
 ନମସ୍କାର, ମୁଁ ମାରିକୋର ସ୍ୱୟଂଚାଳିତ ବିକ୍ରୟ ସହାୟକ। ଏହା {shop} କି? ଏବେ କଥା ହେବାକୁ ସମୟ ଅଛି କି?
@@ -437,6 +446,7 @@ language('Odia', """
 {name} ର {qty} ପ୍ୟାକ, ଦାମ ₹{value}
 {name} ର {qty} ପ୍ୟାକ
 ନୋଟ କଲି: ଆପଣଙ୍କ ପାଖରେ {name} ର {qty} ପ୍ୟାକ ବାକି ଅଛି।
+ଏହି ଅର୍ଡର ଏବେ ପକ୍କା କରିବି କି? ଦୟାକରି ହଁ କିମ୍ବା ନା କୁହନ୍ତୁ।
 """)
 language('Assamese', """
 নমস্কাৰ, মই মাৰিকোৰ স্বয়ংক্ৰিয় বিক্ৰী সহায়ক। এইখন {shop} নে? এতিয়া কথা পাতিব পাৰিবনে?
@@ -480,4 +490,5 @@ language('Assamese', """
 {name} ৰ {qty} পেক, দাম ₹{value}
 {name} ৰ {qty} পেক
 টুকি ল'লোঁ: আপোনাৰ ওচৰত {name} ৰ {qty} পেক বাকী আছে।
+এই অৰ্ডাৰটো এতিয়া নিশ্চিত কৰিমনে? অনুগ্ৰহ কৰি হয় বা নহয় কওক।
 """)

@@ -106,7 +106,10 @@ QUESTION_FORM=re.compile(r"\?|^\s*(?:can|could|shall|should|will|would|may|do|do
 
 # "This is not Modern Kirana Store", "main dusra trader hoon": the listener is not the outlet, whatever else they say.
 NOT_THIS_SHOP=re.compile(r"\b(?:not (?:the|a|this|that|my)? ?(?:shop|store|outlet|owner)|wrong (?:shop|store|number|person)|"
-                         r"different (?:shop|store|person)|dusr[aei]|doosr[aei]|galat|another (?:shop|store))\b|दूसर[ाीे]|गलत")
+                         r"different (?:shop|store|person)|another (?:shop|store)|"
+                         r"(?:dusr[aei]|doosr[aei]) (?:trader|dukaan|dukan|dukaandar|shop|store|aadmi|banda|number)|"
+                         r"galat (?:number|dukaan|dukan|shop|jagah|aadmi))\b"
+                         r"|दूसर[ाीे] (?:ट्रेडर|दुकान|दुकानदार|स्टोर|आदमी|नंबर)|गलत (?:नंबर|दुकान|जगह|आदमी)")
 NEGATION=re.compile(r"\b(?:not|isn't|isnt|aren't|nahi|nahin|nai)\b|नहीं|नही")
 
 
@@ -133,6 +136,23 @@ def rejected_number(norm):
         return m
     bare=' '.join(w for w in PACK.sub(' ',norm).split() if w not in TERMS and w not in LINKS)
     return REJECTED.fullmatch(bare) if bare!=norm else None
+
+
+# A reply that leans to yes with words around it ("haan kar do, jaldi bhejna", "mera order confirm kar do aur
+# bhej do"). Not an approval of the read-back by itself: the agent asks one short yes/no question.
+APPROVE_WORD=re.compile(r"\b(?:confirm|confirmed|pakka|place|book|final|go ahead|proceed|laga ?do|lagao)\b|कन्फर्म|पक्का|प्लेस|बुक|फाइनल|लगा ?दो")
+NOTHING_MORE=re.compile(r"\b(?:kuch nahi chahiye|aur kuch nahi|kuch nahi|nothing else|nothing more|that's all|bas)\b|कुछ नहीं चाहिए|और कुछ नहीं|कुछ नहीं|बस")
+STOPPER=re.compile(r"\b(?:no|not|nahi|nahin|na|mat|don'?t|cancel|wait|ruko|hold|change|badal|remove|hata|kitna|kitne|kya|kaun|"
+                   r"what|how|which|price|rate|total)\b|नहीं|नही|मत|कैंसिल|रुको|बदल|हटा|कितना|कितने|क्या|कौन")
+
+
+def leans_yes(raw):
+    t=NOTHING_MORE.sub(' ',clean(raw))
+    words=words_of(t)
+    opens=bool(words) and (words[0] in YES or ' '.join(words[:2]) in YES)
+    norm=normalize(raw)
+    return (opens or bool(APPROVE_WORD.search(t))) and not STOPPER.search(t) and not re.search(r'\d',norm) \
+        and not set(re.findall('[a-z]+',norm))&TERMS and not defers(raw) and not QUESTION_FORM.search(raw)
 
 
 def words_of(t):
@@ -542,6 +562,28 @@ class Desk:
             return ' '.join(notes+[say(s,'quantity',name=label(self.cat.products[sku]))])
         return ' '.join(notes+[self.resume(s)]) if notes else self.resume(s)
 
+    def size_answer(self,part,options):
+        """Answering "which pack?" with a size alone: "50" or "50 litre" picks the one option sized 50."""
+        sizes={k:Decimal(self.cat.products[k]['Pack_Size'].split()[0]) for k in options}
+        for n in re.findall(r'(?<![\d.])\d+(?:\.\d+)?(?![\d.])',part):
+            match=[k for k,v in sizes.items() if v==Decimal(n)]
+            if len(match)==1:
+                pack=normalize(self.cat.products[match[0]]['Pack_Size'])
+                return re.sub(rf'(?<![\d.]){re.escape(n)}(?:\s*(?:ml|litre|kg|g)\b)?',pack,part,count=1)
+        return part
+
+    def one_option(self,part,options):
+        """The offered option the words fit and no other does: its pack size, or a word only it has."""
+        words=set(re.findall('[a-z]+',part))
+        terms={k:set(normalize(self.cat.products[k]['Product_Name']).split())&TERMS for k in options}
+        shared=set.intersection(*terms.values()) if terms else set()
+        pack=PACK.search(part)
+        fits=[k for k in options if (terms[k]-shared)&words
+              or pack and normalize(self.cat.products[k]['Pack_Size']).replace(' ','')==pack[1]+pack[2]]
+        if len(fits)>1 and pack:
+            fits=[k for k in fits if (terms[k]-shared)&words] or fits
+        return fits[0] if len(fits)==1 else None
+
     def plannable(self,s,text,confidence):
         """Model-first asks the model, except where the application must decide alone."""
         t=clean(text)
@@ -688,11 +730,19 @@ class Desk:
                 return shelf
         if s['phase']=='review' and s['cart'] and QUESTION_FORM.search(raw) and (agreement(t)[0] or any(contains(t,c) for c in CONFIRM)) \
                 and not re.search(r'\d',normalize(raw)) and not set(re.findall('[a-z]+',normalize(raw)))&TERMS:
-            # "Can you confirm?" asks; it does not approve. Read the order back and ask again.
-            return self.review(s)
+            # "Can you confirm?" asks; it does not approve. Ask the one question that settles it.
+            return say(s,'place_now') if s.get('confirmable',True) and not s.get('via_model') else self.review(s)
         if s['phase']=='review' and not s.get('via_model') and not agreement(t)[0] and confirms_read_back(raw):
             # "Haan sahi hai, laga do order" right after the read-back: explicit, so it binds like "yes".
             return self.commit(db,s) if s.get('confirmable',True) else self.review(s)
+        if s['verified'] and s['cart'] and s['phase'] in ('review','shopping') and not s.get('via_model') and not agreement(t)[0] \
+                and intent not in ('complaint','cancel','stop','wrong','human','callback','discount','summary') and leans_yes(raw):
+            # "Haan kar do, jaldi bhejna": the retailer is approving in their own words. Never deaf to it:
+            # one short yes/no question if the read-back stands, otherwise the read-back itself.
+            s['unclear']=0
+            if s['phase']=='review' and s.get('confirmable',True):
+                return say(s,'place_now')
+            return self.review(s)
         if intent=='decline' and t in NO and s['phase'] in ('suggestion','cross','alternative','repeat'):
             intent=None  # "नहीं चाहिए" to one suggested product declines that product, not the call
         if intent=='complaint' and s['verified']:
@@ -784,6 +834,9 @@ class Desk:
                 s['gave_up']=True  # the rules could not place this turn: the model may be consulted
                 return say(s,'verify',shop=self.cat.retailers[s['retailer']]['Retailer_Name'])
             s.update(verified=True,phase='shopping',unclear=0)
+            if re.search(r'\d',normalize(raw)) and set(re.findall('[a-z]+',normalize(raw)))&TERMS:
+                # "Ji hai, Parachute 1 litre ke 10 packet kar do": verified, and the order comes first.
+                return self.respond(db,s,raw,confidence,nested=True)
             offers=self.cat.offers(db,s['retailer'])
             mentioned=set(re.findall('[a-z]+',normalize(raw)))&TERMS
             if mentioned:
@@ -894,7 +947,18 @@ class Desk:
         staged={}
         converted=[]
         for part in parts:
+            if phase=='disambiguate' and prior:
+                part=self.size_answer(part,prior)  # "50", "50 litre", "50 ke 10" to "which pack: 100 ml or 50 ml?"
             ids,remainder,named=ground(part,self.cat.products,prior)
+            if phase=='disambiguate' and prior and not any(k in prior for k in ids):
+                picked=self.one_option(part,prior)  # "Parachute Gold 1 litre" (misheard) to "Gold 1 L or Active 1 L?"
+                if picked:
+                    ids,remainder,named=[picked],PACK.sub(' ',part,count=1),True
+            if len(ids)>1 and phase!='disambiguate' and named and not PACK.search(part) \
+                    and not re.search(r'\b(?:bhi|also|another|dusra|naya|new)\b|भी|दूसरा|नया',part):
+                inside=[k for k in ids if k in s['cart']]
+                if len(inside)==1:
+                    ids=inside  # "Livon serum ke 10 kar do" with Livon 50 ml already in the basket: that line
             if not ids and prior and PACK.search(part) and not set(re.findall('[a-z]+',part))&TERMS:
                 # "500 ml ke 15" after a Parachute suggestion: look across that brand's packs.
                 brand=self.cat.products[prior[0]]['Brand']

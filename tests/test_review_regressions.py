@@ -480,7 +480,7 @@ class ModelFallback(RetailerCall):
         self.turn('Parachute 500 ml 6 packs')
         self.turn('no')
         self.use({'action': 'confirm', 'items': []})
-        self.turn('haan sahi hai, lekin jaldi bhejna')   # the rules hold this ("lekin"); the model reads a yes
+        self.turn('sab sahi lag raha, aage badho')   # the rules cannot read this; the model reads a yes
         self.readback({'P001': 6})                 # a fresh read-back, not an order
         self.desk.model = None
         self.turn('Yes', final=True)
@@ -798,9 +798,10 @@ class NinthDecemberAudit(RetailerCall):
             with self.subTest(words=words):
                 self.call = self.desk.start('R003')
                 self.six_packs_read_back()
-                self.turn(words)
+                self.assertEqual(self.turn(words), HI['place_now'])  # "Shall I place this order now?"
                 self.assertIsNone(self.call['outcome'])
-                self.readback({'P001': 6})
+                self.turn('haan', final=True)
+                self.assertEqual(self.call['outcome'], 'ordered')
 
     def test_hearing_the_agent_does_not_override_denying_the_shop(self):
         for words in ('Yes, I can hear you, but this is not Modern Kirana Store',
@@ -863,3 +864,73 @@ class NinthDecemberAudit(RetailerCall):
                 self.turn('नहीं')
                 self.turn(words)
                 self.basket({'P001': 3})
+
+
+class LiveCallR019(RetailerCall):
+    """Call 8dd5bd6a, 9 December 01:06, replayed without the model. Structural fixes, not phrases."""
+
+    def test_a_yes_in_the_retailers_own_words_gets_one_short_question(self):
+        for words in ('हाँ कर दो, जल्दी भेजना।', 'haan sahi hai, lekin jaldi bhejna', 'ठीक है, मेरा ऑर्डर कन्फर्म कर दो'):
+            with self.subTest(words=words):
+                self.call = self.desk.start('R003')
+                self.identify()
+                self.turn('Parachute 500 ml 6 packs')
+                self.turn('no')
+                self.assertEqual(self.turn(words), HI['place_now'])
+                self.turn('हाँ', final=True)
+                self.assertEqual(self.call['outcome'], 'ordered')
+
+    def test_confirm_away_from_the_read_back_reads_the_order_back(self):
+        self.identify()
+        self.turn('Parachute 500 ml 6 packs')
+        self.turn('no')
+        self.turn('और क्या-क्या है?')                       # browsing leaves the read-back
+        self.turn('ठीक है, छोड़ो, मेरा ऑर्डर ऑर्डर कन्फर्म कर दो मेरा।')
+        self.readback({'P001': 6})
+
+    def test_a_size_alone_answers_which_pack(self):
+        for words, qty in (('50 लीटर।', 10), ('50', 10), ('50 के 12 कर दो।', 12)):
+            with self.subTest(words=words):
+                self.call = self.desk.start('R002')
+                self.identify()
+                self.turn('नहीं')
+                self.turn('livon 10 packs')
+                self.assertEqual(self.call['phase'], 'disambiguate')
+                self.turn(words)
+                self.basket({'P013': qty})
+
+    def test_a_misheard_brand_still_picks_the_one_option_that_fits(self):
+        self.call = self.desk.start('R019')
+        self.identify('जी')
+        self.turn('नहीं')
+        self.turn('मुझे सफोला ऑइल चाहिए 1 लीटर।')
+        self.assertEqual(set(self.call['pending']), {'P006', 'P008'})
+        self.turn('So Parachute Gold, 1 litre.')
+        self.assertEqual(self.call['pending'], ['P006'])
+
+    def test_naming_a_product_already_in_the_basket_edits_that_line(self):
+        self.identify()
+        self.turn('नहीं')
+        self.turn('livon 50 ml 5 packs')
+        self.turn('लिवॉन सीरम के 10 कर दो।')
+        self.basket({'P013': 10})
+
+    def test_an_order_given_at_the_identity_check_is_taken(self):
+        self.call = self.desk.start('R019')
+        self.turn('जी है, पैराशूट 1 लीटर के 10 पैकेट कर दो।')
+        self.assertTrue(self.call['verified'])
+        self.basket({'P003': 10})
+
+    def test_place_the_order_is_never_read_as_cancel(self):
+        # Word similarity put "yes place the order" next to "cancel the order"; it cancelled a read-back.
+        for words in ('yes place the order', 'please place my order', 'go ahead with the order'):
+            with self.subTest(words=words):
+                self.call = self.desk.start('R003')
+                self.identify()
+                self.turn('Parachute 500 ml 6 packs')
+                self.turn('no')
+                self.turn(words, final=True)
+                if self.call['outcome'] is None:      # a short yes/no question is fine; a cancel is not
+                    self.assertEqual(self.call['transcript'][-1]['text'], HI['place_now'])
+                    self.turn('haan', final=True)
+                self.assertEqual(self.call['outcome'], 'ordered')

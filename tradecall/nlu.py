@@ -164,12 +164,20 @@ class IntentIndex:
             return 'callback' if CALL_ME.search(rest) or WHEN.search(rest) else 'decline'
         if key == 'cancel' and NO_CANCEL.search(text):
             return 'keep'
+        if key == 'cancel' and not CANCELLING.search(text):
+            # "Yes, place the order" sounds like "cancel the order" to word similarity; with no word that
+            # cancels or refuses, it is not a cancellation.
+            return None
         return key
 
 INDEX = IntentIndex()
 WORDS = {v:k for mapping in (ALIASES,NUMBERS) for k,line in mapping.items() for v in line.split()}
 WORDS.update({'litres':'litre','liters':'litre','liter':'litre','millilitres':'ml','milliliters':'ml','grams':'g',
               'gram':'g','kilogram':'kg','kilograms':'kg','safola':'saffola','parachut':'parachute','setwet':'set wet'})
+CANCELLING = re.compile(r"\b(?:cancel|cancell?ed|radd|no|not|nahi|nahin|nai|mat|don'?t|dont|band|stop|scrap|drop)\b"
+                        r"|कैंसिल|कैंसल|रद्द|नहीं|नही|मत|बंद|रद|রদ|বাতিল|ரத்து|રદ|రద్దు|ರದ್ದು|റദ്ദ|ବାତିଲ|বাতিল")
+
+
 def normalize(text):
     text = clean(text).replace('\u200c','').replace('\u200d','')  # zero-width joiners split Malayalam/Odia words
     # Counters after a numeral: "3টা", "3ଟି", "৩টি" mean 3.
@@ -182,8 +190,8 @@ def normalize(text):
     text = re.sub(r'\b(\d+|two|three|four|five)\s+dozen\b',lambda m:str(12*int(WORDS.get(m[1],m[1]))),text)
     # Hindi "do"/"दो" is both the number two and the verb ending "give/do" ("bhej do", "kar do").
     # Fuse the verb form so only the numeral survives as a quantity.
-    text = re.sub(r'(?<!\S)(kar|de|bhej|hata|nikal|rakh|likh|bata|laga)\s+do(?!\S)', r'\1do', text)
-    text = re.sub(r'(?<!\S)(कर|दे|भेज|हटा|निकाल|रख|लिख|बता|लगा)\s+दो(?!\S)', r'\1दो', text)
+    text = re.sub(r'(?<!\S)(kar|de|bhej|hata|nikal|rakh|likh|bata|laga)\s+do(?![^\s,.!?।;:])', r'\1do', text)
+    text = re.sub(r'(?<!\S)(कर|दे|भेज|हटा|निकाल|रख|लिख|बता|लगा)\s+दो(?![^\s,.!?।;:])', r'\1दो', text)
     text = re.sub(r'(?<!\S)do(?=\s+(?:pack|packs|packet|packets|piece|pieces|peti|dabba|bottle|bottles|litre|liter|kg)\b)', '2', text)
     text = re.sub(r'(?<!\S)(ke|ka|ki)\s+do(?!\S)', r'\1 2', text)
     text = ' '.join(WORDS.get(token,token) for token in re.findall(r"[^\s,!?।;:]+",text))
