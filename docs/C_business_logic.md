@@ -58,11 +58,13 @@ If the retailer declines, or says “confirm” or “that’s all”, the agent
 | Complaint about a previous order, named (“complaint”, “galat maal”) or described (“2 packet phate hue the”, “you sent Active instead of Gold”) | Logs it, tells the retailer which order is on record as their last, and continues the order in progress | Complaint task with the retailer’s words and the last order on record |
 | Request for an extra discount or scheme | Quotes only the listed billing price, says a representative can discuss terms, and returns to the open question; no discount is applied | Discount task with the retailer’s words |
 | Refuses the order (“kuch nahi chahiye”, “not interested”) | Offers one callback. A yes or a time (“9:45”, “kal shaam”) records it; a second refusal ends the call | Callback task if accepted; otherwise nothing |
-| Cancels the whole order (“cancel the entire order”, “no order today”, “पूरा ऑर्डर कैंसिल”) | Clears the draft, says nothing will be placed, offers one callback | No order; callback task if accepted |
-| Rejects a number without giving one (“not 7”) | Changes nothing and asks for the quantity | None |
+| Cancels the whole order (“cancel the entire order”, “no order today”, “पूरा ऑर्डर कैंसिल”) | Clears the draft, says nothing will be placed, offers one callback. “Cancel it and call me tomorrow” records the callback at once. “Don’t cancel” / “cancel mat karo” changes nothing and reads the draft back | No order; callback task if accepted, without the cancelled draft |
+| Rejects a number without giving one (“not 7 packs”, “7 nahi chahiye”, “I don’t want 7”) | Changes nothing and asks for the quantity. “Not 7 packs, 8 packs” and “nahi, 8 kar do” correct to 8 | None |
+| Asks a question in the same breath as a yes, during a read-back (“Is Livon 50 ml in stock? Yes”) | Answers the question, then reads the order back again. The yes was said before the answer, so it cannot place the order | None |
+| Refuses a callback (“please do not book a callback yet”, “no callback please”) | Ends politely without a task | Nothing |
 | Speech the agent could not make out, during a read-back | Asks again. The read-back can no longer be confirmed: a later “yes” gets a fresh read-back, not an order | None |
 | Busy, or asks to be called later | Ends politely | Callback task with the retailer’s words (including any time they gave) and any draft basket. Turning those words into a scheduled slot is proposed for production. |
-| “Don’t call again” | Ends and blocks the outlet from future calls | Opt-out |
+| “Don’t call again”, “don’t call me”, “मुझे कॉल मत करो” | Ends and blocks the outlet from future calls. “Don’t call me now, call me tomorrow” is about this call only: a callback, not an opt-out | Opt-out |
 | Wrong number or not the retailer | Ends without mentioning purchase history | Nothing about the outlet is disclosed |
 | Stocked up but mentions a competitor’s promotion | Ends without creating an order | Market insight task |
 

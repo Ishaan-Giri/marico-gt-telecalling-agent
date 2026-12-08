@@ -47,12 +47,12 @@ The console then defaults to **Sarvam voice**:
 python -B -m unittest discover -s tests -v
 ```
 
-132 tests run in about 13 seconds against a fresh copy of the workbook. No microphone, network or API key is needed. They cover:
+140 tests run in about 13 seconds against a fresh copy of the workbook. No microphone, network or API key is needed. They cover:
 
 - **The workbook's 19 call scenarios** (CS01–CS19).
 - **Ten interruption cases in English, Devanagari Hindi and Hinglish.** The retailer interrupts, corrects, declines or asks a side question, and the basket and the open question must survive (I1–I10).
 - **The brief's sample dialogue.**
-- **20 retailer wordings from our own review** that earlier tests missed: “10 dabbe”, “make it 20, not 15”, described complaints, refusal then callback, “10 litre”, “same as last time”. Every test also checks that “updated” is said only when the basket changed.
+- **20 retailer wordings from our own review** that earlier tests missed: “10 dabbe”, “make it 20, not 15”, described complaints, refusal then callback, “10 litre”, “same as last time”, “not 7 packs”, “Is Livon in stock? Yes” during a read-back, “don’t call me”, “cancel it and call me tomorrow”. Every test also checks that “updated” is said only when the basket changed.
 - **Order safeguards:** idempotent confirmation, and two calls competing for the last stock.
 - **The Sarvam speech integration**, checked against a local stand-in for the Sarvam API (9 tests). No real key or credit is used.
 

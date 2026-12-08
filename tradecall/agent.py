@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from .data import connect, label, now, pack_json
 from .languages import LOCALES, TEXT
-from .nlu import PACK, CONFIRM, INDEX, NO, SAME, TERMS, WHEN, YES, clean, contains, ground, normalize, quantity, volume
+from .nlu import PACK, CONFIRM, INDEX, NO, NO_CALL, SAME, TERMS, WHEN, YES, asks_callback, clean, contains, ground, normalize, quantity, volume
 
 
 class Problem(Exception):
@@ -47,6 +47,12 @@ def english_turn(text):
 def say(s,key,**values):
     text=TEXT[s['language']][key].format(**values)
     return re.sub(r'(?<![\d.,])1 packs\b','1 pack',text) if s['language']=='English' else text
+
+
+UNITS=r'(?:\s+(?:packs?|pieces?|units?|bottles?|packets?|pcs|पैक|पीस|बोतल|पैकेट))?'
+# A number the retailer turns down without giving another: English puts the negation first, Hindi after.
+REJECTED=re.compile(rf"(?:not|nahi|nahin|no|नहीं|नही|(?:i )?(?:don't|do not|dont) want)\s+(\d+){UNITS}(?:\s+(?:chahiye|चाहिए))?"
+                    rf"|(\d+){UNITS}\s+(?:nahi|nahin|नहीं|नही)(?:\s+(?:chahiye|चाहिए))?")
 
 
 def agreement(t):
@@ -319,6 +325,8 @@ class Desk:
         rest=[x for x in sentences if x not in asks]
         if not asks or not rest:
             return None
+        # The retailer said any yes before hearing these answers: it cannot place the order.
+        s['confirmable']=False
         answers=[]
         for question in asks:
             ids,_,_=ground(normalize(question),self.cat.products)
@@ -349,6 +357,8 @@ class Desk:
             if self.blocked(db,s['retailer']):
                 return self.close(db,s,'opt_out','stop')
         intent=INDEX.predict(t)
+        if REJECTED.fullmatch(normalize(raw)):
+            intent=None  # "7 nahi chahiye" turns down a number, not the order: handled below
         if intent=='decline' and t in NO and s['phase'] in ('suggestion','cross','alternative','repeat'):
             intent=None  # "नहीं चाहिए" to one suggested product declines that product, not the call
         if intent=='complaint' and s['verified']:
@@ -370,9 +380,22 @@ class Desk:
             s['cart'].clear()
             s.update(pending=[],offered=None,confirmable=False)
             reply=say(s,'cancelled')+' ' if had else ''
+            if asks_callback(t):
+                # "Cancel the order and call me tomorrow": the follow-up carries no cancelled draft.
+                note=raw+(' | Draft cancelled during the call; nothing to deliver.' if had else '')
+                return reply+self.close(db,s,'callback','callback',note)
             if not s.get('callback_offered'):
                 return reply+self.offer_callback(s)
             return reply+self.close(db,s,'declined','bye')
+        if intent=='keep':
+            # "Don't cancel the order": nothing changes; read the draft back so the retailer can confirm it.
+            return self.review(s) if s['cart'] else self.resume(s)
+        if intent=='nocallback':
+            # "Please do not book a callback yet": no task. Mid-order, carry on with the order.
+            s['callback_offered']=True
+            if s['phase']=='callback_offer' or not s['verified'] or not s['cart'] and s['phase']=='shopping':
+                return self.close(db,s,'declined','bye')
+            return self.resume(s)
         if intent=='decline' and not s.get('callback_offered'):
             return self.offer_callback(s)
         if intent=='browse' and s['verified']:
@@ -404,6 +427,7 @@ class Desk:
             # "Haan theek hai" accepts; "achha ruko, parachute 500 ml 4 pack" is an order, not a yes.
             opens_yes=bool(words) and (words[0] in YES or ' '.join(words[:2]) in YES)
             ordering=re.search(r'\d',normalize(raw)) or set(re.findall('[a-z]+',normalize(raw)))&TERMS
+            refused=refused or bool(NO_CALL.search(t))
             if (yes or (opens_yes and not ordering) or (WHEN.search(t) and not refused)) and not refused:
                 when='' if WHEN.search(t) else '; no time given'
                 return self.close(db,s,'callback','callback',raw+f' | Accepted the offered callback{when}.')
@@ -447,10 +471,12 @@ class Desk:
             return say(s,'switched')+' '+self.resume(s)
         if SAME.search(t) and not re.search(r'\d',normalize(raw)):
             return self.same_as_last(db,s,raw)
-        rejected=re.fullmatch(r'(?:not|nahi|nahin|no|नहीं|नही)\s+\d+',normalize(raw))
+        rejected=REJECTED.fullmatch(normalize(raw))
         if rejected and s['verified']:
-            # "Not 7" rejects a number without giving one: change nothing and ask.
-            line=s['pending'][:1] or (list(s['cart']) if len(s['cart'])==1 else [])
+            # "Not 7 packs", "7 nahi chahiye" reject a number without giving one: change nothing and ask.
+            number=int(rejected.group(1) or rejected.group(2))
+            matching=[k for k,q in s['cart'].items() if q==number]
+            line=s['pending'][:1] or (matching if len(matching)==1 else []) or (list(s['cart']) if len(s['cart'])==1 else [])
             if line:
                 s.update(phase='quantity',pending=line,offered=None)
                 return say(s,'quantity',name=label(self.cat.products[line[0]]))

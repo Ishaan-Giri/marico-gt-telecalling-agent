@@ -348,3 +348,96 @@ class CallbackTimes(RetailerCall):
         self.identify()
         self.turn('दोबारा फोन मत करना।', final=True)
         self.assertEqual(self.call['outcome'], 'opt_out')
+
+
+class RefusalsAndCompoundTurns(RetailerCall):
+    """Findings from the independent review of 14bac72: resolve what is being refused before changing state."""
+
+    def six_packs_read_back(self):
+        self.identify()
+        self.turn('Parachute 500 ml 6 packs')
+        self.turn('no')
+        self.readback({'P001': 6})
+
+    def placed_on(self, words):
+        # Subtests share one database, so check this call's order rather than total stock.
+        self.turn(words, final=True)
+        self.assertEqual(self.call['outcome'], 'ordered')
+        self.assertEqual([o['lines'][0]['quantity'] for o in self.orders()], [6])
+
+    def suppressed(self):
+        return [r[0] for r in self.rows('SELECT retailer FROM suppressed')]
+
+    def test_dont_call_me_is_an_opt_out_not_a_callback(self):
+        for outlet, words in (('R003', "Don't call me."), ('R004', 'मुझे कॉल मत करो')):
+            with self.subTest(words=words):
+                self.call = self.desk.start(outlet)   # an opt-out blocks the outlet, so one each
+                self.turn(words, final=True)
+                self.assertEqual(self.call['outcome'], 'opt_out')
+                self.assertEqual(self.tasks(), [])
+
+    def test_not_now_but_tomorrow_is_a_callback_not_an_opt_out(self):
+        self.identify()
+        self.turn("Don't call me now, call me tomorrow", final=True)
+        self.assertEqual(self.call['outcome'], 'callback')
+        self.assertNotIn('R002', self.suppressed())
+
+    def test_refusing_the_offered_callback_books_nothing(self):
+        for words in ('I might be free tomorrow, please do not book a callback yet', 'no callback please'):
+            with self.subTest(words=words):
+                self.call = self.desk.start('R002')
+                self.identify()
+                self.turn('No order today')
+                self.assertEqual(self.call['phase'], 'callback_offer')
+                self.turn(words, final=True)
+                self.assertEqual(self.call['outcome'], 'declined')
+                self.assertEqual(self.tasks(), [])
+
+    def test_a_question_with_a_trailing_yes_does_not_place_the_order(self):
+        for words in ('Is Livon 50 ml in stock? Yes', 'Yes. What is the price of Livon 50 ml?',
+                      'Livon 50 ml ka rate kya hai? Haan confirm'):
+            with self.subTest(words=words):
+                self.call = self.desk.start('R002')
+                self.six_packs_read_back()
+                reply = self.turn(words)
+                self.assertIn('Livon Serum 50 ml', reply)
+                self.readback({'P001': 6})             # read back again after the answer
+                self.placed_on('Yes')                  # only a yes to that read-back places it
+
+    def test_a_rejected_number_with_a_unit_changes_nothing(self):
+        for words in ('Not 7 packs', '7 nahi chahiye', '7 नहीं', "I don't want 7"):
+            with self.subTest(words=words):
+                self.call = self.desk.start('R002')
+                self.six_packs_read_back()
+                self.assertIn('कितने पैक', self.turn(words))
+                self.basket({'P001': 6})
+                self.assertIsNone(self.call['outcome'])
+
+    def test_a_rejection_followed_by_the_wanted_number_corrects(self):
+        for words in ('not 7 packs, 8 packs', 'no, 8 packs', 'nahi 8 packet'):
+            with self.subTest(words=words):
+                self.call = self.desk.start('R002')
+                self.six_packs_read_back()
+                self.turn(words)
+                self.readback({'P001': 8})
+
+    def test_cancel_and_call_tomorrow_leaves_no_draft_in_the_task(self):
+        self.six_packs_read_back()
+        reply = self.turn('Cancel the entire order and call me tomorrow', final=True)
+        self.assertTrue(reply.startswith(HI['cancelled']), reply)
+        self.basket({})
+        self.assertEqual(self.call['outcome'], 'callback')
+        (kind, note), = self.tasks()
+        self.assertEqual(kind, 'callback')
+        self.assertNotIn('Draft:', note)
+        self.assertNotIn('× 6', note)
+        self.assertEqual(self.orders(), [])
+
+    def test_dont_cancel_keeps_the_draft(self):
+        for words in ("Don't cancel the order", 'cancel mat karo', 'ऑर्डर कैंसिल मत करो'):
+            with self.subTest(words=words):
+                self.call = self.desk.start('R002')
+                self.six_packs_read_back()
+                self.turn(words)
+                self.readback({'P001': 6})
+                self.placed_on('Yes')

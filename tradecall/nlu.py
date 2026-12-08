@@ -31,17 +31,17 @@ NUMBERS = {
  '40':'forty chaalees chalis चालीस','50':'fifty pachaas pachas पचास'
 }
 PHRASES = {
- 'stop':"do not call again|don't call me again|never call me|remove my number|stop calling|do not call|phone mat karna|phone mat karo|call mat karna|call mat karo|dobara phone mat|dobara call mat|फोन मत करना|दोबारा कॉल मत|फोन करू नका|ফোন করবেন না|அழைக்க வேண்டாம்|ફોન ન કરશો|కాల్ చేయవద్దు|ಕರೆ ಬೇಡ|വിളിക്കരുത്|ଫୋନ କରନ୍ତୁ ନାହିଁ|ফোন নকৰিব",
+ 'stop':"do not call again|don't call me again|don't call me|dont call me|don't ever call|mujhe call mat|mujhe phone mat|मुझे कॉल मत|मुझे फोन मत|कॉल मत करो|कॉल मत करना|never call me|remove my number|stop calling|do not call|phone mat karna|phone mat karo|call mat karna|call mat karo|dobara phone mat|dobara call mat|फोन मत करना|दोबारा कॉल मत|फोन करू नका|ফোন করবেন না|அழைக்க வேண்டாம்|ફોન ન કરશો|కాల్ చేయవద్దు|ಕರೆ ಬೇಡ|വിളിക്കരുത്|ଫୋନ କରନ୍ତୁ ନାହିଁ|ফোন নকৰিব",
  'wrong':"wrong number|wrong retailer|not the owner|not the named retailer|not my shop|गलत नंबर|गलत दुकान|चुकीचा नंबर|ভুল নম্বর|தவறான எண்|ખોટો નંબર|తప్పు నంబర్|ತಪ್ಪು ಸಂಖ್ಯೆ|തെറ്റായ നമ്പർ|ଭୁଲ ନମ୍ବର",
  'whoami':"who are you|your name|aapka naam|apka naam|aap ka naam|आपका नाम|आप का नाम|who is this|who is calling|who's calling|who is speaking|which company|aap kaun|aap kon|app kaun|app kon|kaun bol raha|kon bol raha|kaun bol rahe|kon bol rahe|kaun ho aap|kon ho aap|kahan se bol|kaha se bol|आप कौन|कौन बोल रहा|कौन बोल रहे|कहाँ से बोल",
  'end':"hang up|cut the call|end the call|phone kaat|phone kat|call kaat|phone rakh|फोन काट|फ़ोन काट|कॉल काट|फोन रख|फ़ोन रख|फोन रखिए|बाय|अलविदा|bye|goodbye",
  'browse':"what else do you have|what else|what do you have|what's new|whats new|anything new|aur kya hai|aur kya kya|aur kya-kya|kya kya hai|kya naya|naya kya|और क्या है|और क्या-क्या|और क्या क्या|क्या-क्या है|क्या क्या है|क्या नया|नया क्या|और कौन सा सामान|और सामान",
+ 'cancel':"cancel the entire order|cancel the whole order|cancel the full order|cancel the order|cancel my order|cancel the basket|cancel everything|cancel all|cancel it all|no order today|don't place the order|do not place the order|don't want to order|do not want to order|order cancel|order cancel kar do|poora order cancel|pura order cancel|sab cancel|order nahi chahiye|order mat bhejo|order mat bhejna|ऑर्डर कैंसिल|ऑर्डर कैंसल|पूरा ऑर्डर कैंसिल|पूरा ऑर्डर रद्द|ऑर्डर रद्द|सब कैंसिल|ऑर्डर नहीं चाहिए|ऑर्डर मत भेजो|आज ऑर्डर नहीं|don't cancel|do not cancel|cancel mat|cancel nahi|कैंसिल मत|कैंसिल नहीं|रद्द मत",
  'complaint':"complaint|incorrect previous order|wrong quantity|last order was wrong|last order arrived with the wrong quantity|damaged delivery|missing delivery|short delivery|was charged twice|complain|shikayat|maal kam aaya|kam maal aaya|galat maal|galat order aaya|शिकायत|गलत सामान|तक्रार|অভিযোগ|புகார்|ફરિયાદ|ఫిర్యాదు|ದೂರು|പരാതി|ଅଭିଯୋଗ",
  'callback':"call me back|talk tomorrow|talk later|speak later|speak tomorrow|kal baat|baad mein baat|baad me baat|phir baat karte|कल बात करते|कल बात करेंगे|बाद में बात करते|बाद में बात करेंगे|फिर बात करते|कॉल कर लेना|कॉल करना|कॉल कर देना|कॉल कीजिए|कॉल करो|बाद में कॉल|कल कॉल|फोन कर लेना|फ़ोन करना|फ़ोन कर लेना|बिज़ी हूँ|बिजी हूँ|बिजी हूं|बिज़ी हूं|अभी बिज़ी|अभी बिजी|call back|callback|call after|call tomorrow|call later|call me tomorrow|call me later|call me next week|call next week|call me on|i am busy|I'm busy|busy hoon|busy hu|abhi busy|agle hafte|agle week|kal phone|kal call|baad mein phone|baad me phone|baad mein call|baad me call|phone karna|phone kar dena|phone kar lena|phone kar lijiye|phone kijiye|call karna|call kar dena|call kar lena|call kar lijiye|call kijiye|call karo|phone karo|व्यस्त|बाद में|फिर फोन|अगले हफ्ते|अगले हफ़्ते|कल फोन|फोन करना|फोन कर देना|नंतर फोन|পরে ফোন|পিছত ফোন|பிறகு அழை|પછી ફોન|తర్వాత కాల్|ನಂತರ ಕರೆ|പിന്നെ വിളി|ପରେ ଫୋନ",
  'human':"human|इंसान से बात|इन्सान से बात|किसी आदमी से|असली आदमी|सेल्समैन से|मैनेजर से बात|एजेंट से बात|representative|sales rep|speak to a person|agent se baat|insaan se baat|kisi aadmi se baat|salesman se baat|प्रतिनिधि|प्रतिनिधी|প্রতিনিধি|பிரதிநிதி|પ્રતિનિધિ|ప్రతినిధి|ಪ್ರತಿನಿಧಿ|പ്രതിനിധി|ପ୍ରତିନିଧି",
  'discount':"discount|डिस्काउंट|स्कीम|special rate|scheme|extra margin|chhoot|chhut|छूट|सवलत|ছাড়|ரியாயத்து|சலுகை|છૂટ|రాయితీ|ರಿಯಾಯಿತಿ|ഇളവ്|ରିହାତି|ৰেহাই",
  'insight':"competitor|other brand promotion|rival brand|दूसरे ब्रांड|प्रतिस्पर्धी",
- 'cancel':"cancel the entire order|cancel the whole order|cancel the full order|cancel the order|cancel my order|cancel the basket|cancel everything|cancel all|cancel it all|no order today|don't place the order|do not place the order|don't want to order|do not want to order|order cancel|order cancel kar do|poora order cancel|pura order cancel|sab cancel|order nahi chahiye|order mat bhejo|order mat bhejna|ऑर्डर कैंसिल|ऑर्डर कैंसल|पूरा ऑर्डर कैंसिल|पूरा ऑर्डर रद्द|ऑर्डर रद्द|सब कैंसिल|ऑर्डर नहीं चाहिए|ऑर्डर मत भेजो|आज ऑर्डर नहीं",
  'decline':"not interested|nothing|nothing today|nothing else|kuch nahi|kuchh nahi|aur kuch nahi|कुछ नहीं|और कुछ नहीं|don't need anything|do not need anything|nothing today|fully stocked|stocked up|no thanks goodbye|kuch nahi chahiye|abhi kuch nahi|nahi chahiye abhi|abhi nahi chahiye|अभी नहीं चाहिए|नको आहे|কিছু লাগবে না|எதுவும் வேண்டாம்|ઓર્ડર નથી|ఆర్డర్ వద్దు|ಆರ್ಡರ್ ಬೇಡ|ഓർഡർ വേണ്ട|ଅର୍ଡର ଦରକାର ନାହିଁ",
  'summary':"review|बस इतना ही|बस इतना|बस इतना ही चाहिए|read back|readback|checkout|check out|summary|that's all|that is all|place my order|finish order|total batao|total bata do|total kitna|order sunao|order batao|bas itna hi|bas itna|ऑर्डर सुनाओ|कुल बताओ|सारांश|হিসাব|மொத்தம்|કુલ|మొత్తం|ಒಟ್ಟು|ആകെ|ମୋଟ|মুঠ",
  'repeat':"unclear|फिर से बोलिए|दोबारा बोलिए|समझ नहीं आया|could not hear|can't hear|repeat please|samajh nahi aaya|phir se bolo|dobara bolo|सुनाई नहीं|दोहराइए",
@@ -84,6 +84,28 @@ CALL_ME = re.compile(r"(?:\bcall|\bphone|कॉल|फोन|फ़ोन)\s*(?:
                      r"|\bkar\s+(?:do|dena|lena|dijiye|lijiye)\b|करें|करिए|कीजिए|करो|करना|कर\s+(?:दो|देना|लेना|दीजिए|लीजिए))"
                      r"|\d+\s*(?:मिनट|minute|minutes|mins?|घंटे|घंटा|ghante|ghanta|hours?)\s*(?:बाद|baad|later|में|mein)"
                      r"|\bcall me\b|\b(?:after|in)\s+\d+\s*(?:minutes?|mins?|hours?)\b")
+# "Do not book a callback yet", "no need to call back", "callback mat karo": a refusal that names the call.
+NO_CALL = re.compile(r"\b(?:don'?t|do not|no need to|never|not)\s+(?:(?:book|schedule|arrange|set up|fix|need|want|a|any|the|me|us|to|again)\s+){0,3}"
+                     r"(?:call|callback|call back|phone|ring)\b|\bno (?:need (?:for|of) )?(?:a )?(?:call|callback|call back|phone call)\b"
+                     r"|\b(?:call|callback|call back|phone)\s+(?:(?:back|me|karne ki)\s+)?(?:mat|nahi|nahin|na|zaroorat nahi|ki zaroorat nahi)\b"
+                     r"|(?:कॉल|कॉलबैक|फोन|फ़ोन)\s*(?:बैक\s*)?(?:करने की\s*)?(?:मत|नहीं|ना|ज़रूरत नहीं|जरूरत नहीं)")
+# "Don't cancel the order", "cancel mat karo": the retailer keeps the draft.
+NO_CANCEL = re.compile(r"\b(?:don'?t|do not|not|never|no need to)\s+(?:(?:want to|need to|have to)\s+)?cancel\b"
+                       r"|\bcancel\s+(?:(?:the|my|order)\s+)?(?:mat|nahi|nahin|na|not)\b"
+                       r"|(?:कैंसिल|कैंसल|रद्द)\s*(?:मत|नहीं|ना)")
+
+
+# "Don't call me now / today / before 5": refuses this call only, unless the retailer adds again, ever or never.
+NOT_NOW = re.compile(r"\b(?:right now|now|today|abhi|aaj|before|until|till)\b|अभी|आज|से पहले")
+FOR_GOOD = re.compile(r"\b(?:again|ever|never|anymore|any more|stop calling|remove|dobara|kabhi|phir se)\b|दोबारा|कभी|फिर से|नंबर हटा")
+
+
+def asks_callback(text):
+    """A request to be called later, unless the call itself is refused."""
+    if NO_CALL.search(text):
+        return False
+    return bool(CALL_ME.search(text)) or any(contains(text, p) for p in PHRASES['callback'].split('|'))
+
 # A time or day on its own, as an answer to "shall I call another day?".
 WHEN = re.compile(r"\d{1,2}[:.]\d{2}|\d{1,2}\s*(?:बजे|baje|am|pm|o'clock)|\b(?:kal|parso|parson|subah|shaam|sham|dopahar|raat"
                   r"|tomorrow|today|tonight|evening|morning|afternoon|next week|monday|tuesday|wednesday|thursday|friday"
@@ -116,9 +138,9 @@ class IntentIndex:
     def predict(self, text):
         for key, phrase, _ in self.docs:
             if contains(text,phrase):
-                return key
+                return self.negated(key, text)
         if CALL_ME.search(text):
-            return 'callback'
+            return self.negated('callback', text)
         if complaint_like(text):
             return 'complaint'
         query = self.vector(ngrams(text))
@@ -127,7 +149,20 @@ class IntentIndex:
             score = sum(v*query.get(g,0) for g,v in vec.items())
             if score>best[0]:
                 best = score,key
-        return best[1] if best[0] >= 0.76 else None
+        return self.negated(best[1], text) if best[0] >= 0.76 else None
+
+    @staticmethod
+    def negated(key, text):
+        # Resolve what the retailer is refusing before acting on the word they used.
+        if key == 'callback' and NO_CALL.search(text):
+            return 'nocallback'
+        if key == 'stop' and not FOR_GOOD.search(text) and NOT_NOW.search(text):
+            # "Don't call me now, call me tomorrow" is about this call, not every call: no opt-out.
+            rest = NOT_NOW.sub(' ', NO_CALL.sub(' ', text))
+            return 'callback' if CALL_ME.search(rest) or WHEN.search(rest) else 'decline'
+        if key == 'cancel' and NO_CANCEL.search(text):
+            return 'keep'
+        return key
 
 INDEX = IntentIndex()
 WORDS = {v:k for mapping in (ALIASES,NUMBERS) for k,line in mapping.items() for v in line.split()}
@@ -150,14 +185,14 @@ def normalize(text):
     text = ' '.join(WORDS.get(token,token) for token in re.findall(r"[^\s,!?।;:]+",text))
     # English puts the wanted number first ("make it 20, not 15", "20 instead of 15").
     text = re.sub(r'(?<!\S)(\d+)\s+(?:not|instead of|rather than)\s+\d+(?!\S)', r'\1', text)
-    text = re.sub(r'(?<!\S)(?:not|instead of)\s+\d+\s+(?:but\s+|make it\s+|make\s+)?(?=\d+(?:\s|$))', '', text)
+    text = re.sub(r'(?<!\S)(?:not|instead of)\s+\d+\s+(?:(?:packs?|pieces?|units?|bottles?|packets?)\s+)?(?:but\s+|make it\s+|make\s+)?(?=\d+(?:\s|$))', '', text)
     # Hindi puts it last ("15 ki jagah 20", "10 nahi, 12 kar do"), as does a spoken self-correction ("15, no, 20").
     text = re.sub(r'(?<!\S)\d+\s+(?:ki jagah|ke bajaye|ke bajay|ke badle|की जगह|के बजाय|के बदले)\s+(\d+)(?!\S)', r'\1', text)
     neg = r'(?:nahi|nahin|no|not|नहीं|नही)'
     text = re.sub(rf'(?<!\S){neg}\s+(\d+)\s+{neg}\s+(\d+)(?!\S)', r'\2', text)
     text = re.sub(rf'^{neg}\s+\d+\s+(?=(?:make it|make|change to|change it to|kar|karo|kardo)?\s*\d+(?:\s|$))', '', text)
     text = re.sub(r'(?<!\S)(\d+)\s+(?:nahi|nahin|no|नहीं|नही)\s+(\d+)(?!\S)', r'\2', text)
-    return re.sub(rf'^{neg}\s+(?=\d+\s+\S)', '', text)
+    return re.sub(r'^(?:nahi|nahin|no|नहीं|नही)\s+(?=\d+\s+\S)', '', text)
 
 PACK = re.compile(r'(?<![\w.])(\d+(?:\.\d+)?)\s*(ml|litre|kg|g)\b',re.I)
 TERMS = set("parachute saffola livon set wet nihar gold active coconut jasmine aloe oats masala serum hair gel deodorant cream honey peanut butter naturals".split())
