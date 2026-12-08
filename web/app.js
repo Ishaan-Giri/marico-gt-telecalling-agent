@@ -86,7 +86,19 @@ async function speak(thenListen=false){
   if(!cloud&&(voice || (!info.local_playback&&synth))){
    const u=new SpeechSynthesisUtterance(msg.text);u.lang=call.locale;if(voice)u.voice=voice;u.onend=finish;
    u.onerror=()=>{if(generation!==speechGeneration)return;voiceMsg('Playback unavailable. Read the agent’s message above.');finish();};synth.speak(u);
-  }else if(cloud||info.local_playback){
+  }else if(cloud){
+   // Network audio ends when it ends: the length-based guess above would start listening
+   // while the voice was still being fetched, and listening cancels playback.
+   clearTimeout(fallback);
+   const ctrl=new AbortController(),giveUp=setTimeout(()=>ctrl.abort(),45000);
+   playback={pause:()=>ctrl.abort()};
+   try{
+    const response=await fetch('/api/playback',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({call:call.id,stream:true}),signal:ctrl.signal});
+    if(!response.ok)throw Error('Playback unavailable');
+    if(await playStream(response,generation,ctrl))finish();
+   }finally{clearTimeout(giveUp);}
+  }else if(info.local_playback){
+   clearTimeout(fallback);
    const response=await fetch('/api/playback',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({call:call.id})});
    if(!response.ok)throw Error('Playback unavailable');
    const blob=await response.blob();if(generation!==speechGeneration)return;const url=URL.createObjectURL(blob);
@@ -113,6 +125,39 @@ function toPcm16k(chunks,length,rate){
  const pcm=new Int16Array(Math.floor(length*16000/rate));
  for(let i=0;i<pcm.length;i++){const a=Math.floor(i*rate/16000),b=Math.min(length,Math.floor((i+1)*rate/16000));let v=0;for(let j=a;j<b;j++)v+=samples[j];pcm[i]=Math.max(-32768,Math.min(32767,v/Math.max(1,b-a)*32767));}
  return pcm;
+}
+// Play 16-bit PCM as it streams in. About a second is buffered first, because Sarvam
+// generates speech at roughly the speed it is spoken and can briefly fall behind.
+async function playStream(response,generation,ctrl){
+ const rate=+(/rate=(\d+)/.exec(response.headers.get('Content-Type')||'')?.[1]||22050);
+ const ctx=new AudioContext();await ctx.resume();
+ const reader=response.body.getReader();
+ let carry=null,next=0,started=false,waiting=[],buffered=0;
+ const stop=()=>{ctrl.abort();reader.cancel().catch(()=>{});ctx.close().catch(()=>{});};
+ playback={pause:stop};
+ const play=samples=>{const b=ctx.createBuffer(1,samples.length,rate);b.copyToChannel(samples,0);const src=ctx.createBufferSource();src.buffer=b;src.connect(ctx.destination);next=Math.max(next,ctx.currentTime+0.05);src.start(next);next+=b.duration;};
+ const begin=()=>{started=true;waiting.forEach(play);waiting=[];voiceMsg('');};
+ voiceMsg('Preparing voice…');
+ try{
+  for(;;){
+   const {value,done}=await reader.read();
+   if(generation!==speechGeneration){stop();return false;}
+   if(done)break;
+   let bytes=value;
+   if(carry){const joined=new Uint8Array(carry.length+bytes.length);joined.set(carry);joined.set(bytes,carry.length);bytes=joined;carry=null;}
+   if(bytes.length%2){carry=bytes.slice(-1);bytes=bytes.slice(0,-1);}
+   if(!bytes.length)continue;
+   const ints=new Int16Array(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length)),samples=new Float32Array(ints.length);
+   for(let i=0;i<ints.length;i++)samples[i]=ints[i]/32768;
+   if(started)play(samples);else{waiting.push(samples);buffered+=samples.length/rate;if(buffered>=1)begin();}
+  }
+  if(!started)begin();
+  // Wait for the last scheduled audio to finish, unless a newer reply takes over.
+  const deadline=performance.now()+(next-ctx.currentTime)*1000+3000;  // a suspended context must not hang the call
+  while(ctx.currentTime<next&&performance.now()<deadline){if(generation!==speechGeneration){stop();return false;}await new Promise(r=>setTimeout(r,100));}
+  ctx.close().catch(()=>{});playback=null;
+  return generation===speechGeneration;
+ }catch(e){stop();if(generation!==speechGeneration)return false;throw e;}
 }
 function listen(){if($('mode').value==='sarvam')act(sarvamListen)();else beginBrowser();}
 // Hands-free turn: record until the retailer pauses, transcribe with Sarvam, send the reply.
@@ -142,7 +187,7 @@ async function sarvamListen(){
  input.onaudioprocess=e=>{
   if(ended)return;
   const x=new Float32Array(e.inputBuffer.getChannelData(0));let sum=0;for(const v of x)sum+=v*v;const rms=Math.sqrt(sum/x.length);
-  if(noise===null){noise=rms;return;}
+  if(noise===null){noise=Math.min(rms,0.01);return;}
   const threshold=Math.max(0.012,noise*3);
   if(!heard){
    pre.push(x);if(pre.length>4)pre.shift();noise=0.95*noise+0.05*rms;waited+=chunkSec;

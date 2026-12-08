@@ -33,7 +33,7 @@ A variable exported in the terminal (`export SARVAM_API_KEY=...`) overrides `.en
 The console then defaults to **Sarvam voice**:
 
 - **Listening.** After each agent reply the microphone listens. When the retailer pauses, the audio is transcribed by Sarvam (Saaras v4, with Marico brand names as key terms) and sent as the turn, hands-free.
-- **Speaking.** Replies are spoken by a Sarvam voice (Bulbul v3, speaker `priya`).
+- **Speaking.** Replies are spoken by a Sarvam voice (Bulbul v3, speaker `priya`), streamed over a kept-open websocket. Speech starts about 1–2 seconds after the reply appears. Sarvam's whole-reply request takes about as long as the speech itself (10–17 s for a read-back), so it is used only as a fallback.
 - **Cost.** About ₹3–4 per demo call: ₹0.49 per minute of speech recognised, plus ₹3 per 1,000 characters spoken.
 - **Gaps.** Assamese has no Sarvam voice, so it uses the free path.
 - **Failures.** If Sarvam fails (bad key, no credit, no network), the console says why and typing still works.

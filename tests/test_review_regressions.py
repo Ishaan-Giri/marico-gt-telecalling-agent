@@ -189,3 +189,53 @@ class Wording(RetailerCall):
         self.turn('parachute 500 ml ke 15 bhej do')
         self.turn('aur saffola gold 1 litre ke 4 bhi')
         self.assertEqual(self.call['language'], 'Hindi')
+
+
+class SarvamDevanagari(RetailerCall):
+    """Sarvam writes Hindi speech in Devanagari, with brands in Latin and numbers as digits."""
+
+    def test_chahiye_accepts_the_suggestion(self):
+        self.identify('जी बोलिए।')
+        self.turn('जी चाहिए।')
+        self.assertEqual(self.call['cart'], {'P005': 9})
+
+    def test_single_word_chahiye_and_bhej_do_accept(self):
+        for words in ('चाहिए।', 'भेज दो।', 'हाँ जी चाहिए'):
+            with self.subTest(words=words):
+                self.call = self.desk.start('R002')
+                self.identify()
+                self.turn(words)
+                self.assertEqual(self.call['cart'], {'P005': 9})
+
+    def test_nahi_chahiye_still_declines_the_offer(self):
+        self.identify()
+        self.turn('नहीं चाहिए।')
+        self.basket({})
+
+    def test_devanagari_confirm_places_the_order(self):
+        self.identify()
+        self.turn('Parachute 500 ml के 6 पैक भेज दो।')
+        self.turn('नहीं।')
+        self.confirm({'P001': 6}, 'हाँ, कन्फर्म कर दीजिए।')
+
+    def test_devanagari_follow_ups(self):
+        cases = {'मुझे किसी इंसान से बात करनी है।': 'human',
+                 'अभी बिज़ी हूँ, शाम को कॉल करना।': 'callback',
+                 'दोबारा फोन मत करना।': 'opt_out'}
+        for words, outcome in cases.items():
+            with self.subTest(words=words):
+                self.call = self.desk.start('R002')
+                self.identify()
+                self.turn(words, final=True)
+                self.assertEqual(self.call['outcome'], outcome)
+
+    def test_rate_question_survives_the_pack_question(self):
+        self.identify()
+        self.turn('Saffola Gold का रेट क्या है?')
+        reply = self.turn('1 litre')
+        self.assertIn('₹168', reply)
+        self.basket({})
+
+    def test_name_question_is_answered(self):
+        self.identify()
+        self.assertIn(HI['intro'], self.turn('आपका नाम क्या है?'))

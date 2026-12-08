@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Local General Trade call console."""
 import argparse
+import io
+import itertools
 import json
 import mimetypes
 import os
 import random
 import sys
+import wave
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
@@ -13,7 +16,7 @@ from urllib.parse import parse_qs, urlparse
 from tradecall.agent import Desk, Problem
 from tradecall.data import Catalog, ROOT, connect, initialize, pack_json
 from tradecall.languages import LOCALES
-from tradecall import sarvam
+from tradecall import sarvam, voice_stream
 from tradecall.voice import ASR, TTS, synthesize, transcribe
 
 
@@ -30,6 +33,46 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header('Content-Disposition',f'attachment; filename="{download}"')
         self.end_headers()
         self.wfile.write(body)
+
+    def send_pcm(self,chunks,rate):
+        """Relay raw 16-bit mono audio as it arrives; the browser starts playing after about a second."""
+        self.send_response(200)
+        self.send_header('Content-Type',f'audio/L16; rate={rate}; channels=1')
+        self.send_header('Cache-Control','no-store')
+        self.send_header('X-Content-Type-Options','nosniff')
+        self.end_headers()
+        try:
+            for chunk in chunks:
+                self.wfile.write(chunk)
+                self.wfile.flush()
+        except (BrokenPipeError,ConnectionResetError):
+            pass  # the console moved on to a newer reply
+        finally:
+            close=getattr(chunks,'close',None)
+            if close:
+                close()
+
+    def speak_streamed(self,text,language,locale):
+        if sarvam.speaks(locale):
+            try:
+                audio=voice_stream.stream(text,locale)
+                first=next(audio)  # fail before any header is sent, so a fallback is still possible
+                return self.send_pcm(itertools.chain([first],audio),voice_stream.RATE)
+            except (sarvam.SpeechError,StopIteration) as exc:
+                print('Sarvam voice stream unavailable, using a whole reply:',exc,file=sys.stderr,flush=True)
+            try:
+                return self.send_wav_as_pcm(sarvam.synthesize(text,locale))
+            except sarvam.SpeechError as exc:
+                if not TTS:
+                    raise Problem(str(exc),502)
+                print('Sarvam voice unavailable, using eSpeak:',exc,file=sys.stderr,flush=True)
+        return self.send_wav_as_pcm(synthesize(text,language))
+
+    def send_wav_as_pcm(self,data):
+        with wave.open(io.BytesIO(data)) as w:
+            if w.getsampwidth()!=2 or w.getnchannels()!=1:
+                raise Problem('Unsupported voice format.',502)
+            return self.send_pcm([w.readframes(w.getnframes())],w.getframerate())
 
     def handle_request(self):
         url=urlparse(self.path)
@@ -108,6 +151,8 @@ class Handler(BaseHTTPRequestHandler):
                     s=desk.state(db,data.get('call'))
                 turn=s['transcript'][-1]
                 locale=LOCALES[turn['language']]
+                if data.get('stream'):
+                    return self.speak_streamed(turn['text'],turn['language'],locale)
                 if sarvam.speaks(locale):
                     try:
                         return self.send(sarvam.synthesize(turn['text'],locale),'audio/wav')
@@ -140,7 +185,8 @@ def load_env(path):
     A variable already set in the terminal wins. Returns the names loaded, never the values."""
     loaded=[]
     try:
-        lines=open(path,encoding='utf-8').read().splitlines()
+        with open(path,encoding='utf-8') as f:
+            lines=f.read().splitlines()
     except FileNotFoundError:
         return loaded
     for line in lines:
@@ -172,6 +218,7 @@ def main():
         server.desk=Desk(args.db,catalog)
         print(f'General Trade call desk: http://127.0.0.1:{server.server_port}',flush=True)
         print('Sarvam speech: '+('on (SARVAM_API_KEY is set)' if sarvam.available() else 'off (set SARVAM_API_KEY to enable)'),flush=True)
+        voice_stream.warm()
         try:
             server.serve_forever()
         except KeyboardInterrupt:

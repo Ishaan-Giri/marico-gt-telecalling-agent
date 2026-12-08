@@ -132,6 +132,14 @@ The held-out set is being kept from the developer: `retailer-holdout-v1.json` is
    - A full Hindi voice call to R024 (Balaji Mart) placed order GT-03B3AE74E990 (₹1,632). Sarvam transcribed every turn, including numbers.
    - A request above stock (18 asked, 17 available) was refused, then corrected to 17. The cross-sell was declined and the read-back confirmed.
    - **Gap found:** on a Telugu outlet (R033) the retailer spoke Hindi and the agent stayed in Telugu. Today only a named language or two English sentences switch the call; the language Sarvam detects is not used.
+   - **Second live session (8 Dec evening).** The English switch worked. Three problems were found and fixed the same evening:
+     - **Silent replies.** The browser's length-based end-of-speech guess fired while Sarvam was still generating the voice. It started listening, and listening cancels playback. Network audio now ends only when it really ends.
+     - **Voice delay.** Sarvam's ordinary request takes about as long as the speech (measured 6.9–17 s). The voice is now streamed over a kept-open websocket: first audio arrives in 0.4–1.3 s after a request, and in the browser the greeting's voice started 0.8 s after Start call.
+       - A stale connection is retried once on a fresh one. If streaming fails, the whole-reply request and then eSpeak are used.
+       - Verified with real Sarvam, including after 45 s idle, and in headless Chrome.
+     - **Missed Hindi.** “जी चाहिए” was not taken as a yes. Sarvam writes Hindi in Devanagari, so the surprise scenarios were replayed in Devanagari, and the missing forms were added: चाहिए/भेज दो as yes, कन्फर्म, इंसान से बात, रेट, बिज़ी, कॉल कर लेना and “आपका नाम” (answered with the intro).
+     - The listener's noise floor no longer starts from a loud first frame.
+     - Tests: 116 (8 for streaming against a local websocket stand-in, 7 for Devanagari).
    - **Still to run by voice:** a quantity correction on R002 (“make it 20, not 15” / “15 ki jagah 20”), and a Hindi-to-English switch followed by a refusal and a callback.
 2. ~~Fix the wrong-result and early-ending cases in the rules.~~ Done; see above.
 3. Optionally, a key-gated language-model understanding layer that proposes structured actions, which the rule engine validates. It would be measured on a held-out set of unscripted turns written before tuning.
