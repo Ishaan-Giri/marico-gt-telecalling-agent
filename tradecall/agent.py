@@ -43,6 +43,23 @@ def say(s,key,**values):
     return re.sub(r'(?<![\d.,])1 packs\b','1 pack',text) if s['language']=='English' else text
 
 
+def agreement(t):
+    """(is it a yes, does it only confirm). "yes, confirm" and "haan ji, pakka" combine a yes with a confirmation.
+
+    "Confirm" approves the order so far; it is not a yes to an optional product."""
+    t=re.sub(r'\s+',' ',t.replace(',',' ')).strip()
+    if t in YES:
+        return True,False
+    if t in CONFIRM:
+        return True,True
+    words=t.split()
+    for i in range(1,len(words)):
+        left,right=' '.join(words[:i]),' '.join(words[i:])
+        if left in YES and (right in CONFIRM or right in YES or right in ('please','ji')):
+            return True,right in CONFIRM
+    return False,False
+
+
 def amount(value):
     return f'{value:,.2f}'.removesuffix('.00')
 
@@ -299,10 +316,8 @@ class Desk:
             return self.close(db,s,kind,key,detail if intent in ('callback','complaint','human','insight') else None)
         if intent=='repeat':
             return self.unsure(db,s)
-        yes=t in YES or t in CONFIRM
+        yes,confirm_only=agreement(t)
         no=t in NO
-        # "Confirm" approves the order so far; it is not a yes to an optional product.
-        confirm_only=t in CONFIRM and t not in YES
         explicit_lang=any(contains(t,a) for a in LANG_NAMES)
         if s['phase']=='identity':
             words=t.replace(',',' ').split()
@@ -389,6 +404,10 @@ class Desk:
                 # "500 ml ke 15" after a Parachute suggestion: look across that brand's packs.
                 brand=self.cat.products[prior[0]]['Brand']
                 ids,remainder,named=ground(part,self.cat.products,[k for k,v in self.cat.products.items() if v['Brand']==brand])
+            offered=s['offered']['sku'] if phase in ('suggestion','cross') and s['offered'] else None
+            if len(ids)>1 and offered in ids:
+                # "haan, Saffola 3 pack" in reply to a Saffola offer means the offered pack.
+                ids=[offered]
             if phase=='disambiguate' and named:
                 narrowed = [k for k in ids if k in prior]
                 if narrowed:
@@ -414,6 +433,9 @@ class Desk:
                 if interrupted and interrupted!=sku:
                     # Answer the side question, then return to the quantity still owed.
                     return reply+' '+say(s,'quantity',name=label(self.cat.products[interrupted]))
+                if phase in ('suggestion','cross') and s['offered']:
+                    # A question about any product leaves the open offer standing.
+                    return reply+' '+self.resume(s)
                 # A "yes" to a product question must never confirm an earlier read-back.
                 s.update(phase='quantity',pending=[sku],offered=None)
                 return reply

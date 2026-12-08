@@ -88,6 +88,41 @@ class DemoReplays(RetailerCall):
         self.turn('nahi')
         self.confirm({'P001': 8}, 'haan')
 
+    def test_brand_name_accepts_the_offered_pack(self):
+        self.identify()
+        self.turn('Parachute coconut oil 500 ml ke 8')
+        offered = self.call['offered']
+        self.turn(f"haan, {offered['name'].split()[0].lower()} {offered['qty']} pack bhej do")
+        self.basket({'P001': 8, offered['sku']: offered['qty']})
+        self.confirm({'P001': 8, offered['sku']: offered['qty']}, 'haan confirm kar dijiye')
+
+    def test_yes_comma_confirm_places_the_order(self):
+        self.identify()
+        self.turn('Parachute 500 ml ke 6 pack')
+        self.turn('Can we talk in English please?')
+        self.turn('No')
+        self.confirm({'P001': 6}, 'Yes, confirm')
+
+    def test_price_question_keeps_the_cross_sell_open(self):
+        self.identify()
+        self.turn('Parachute 500 ml ke 6 pack')
+        offered = self.call['offered']
+        reply = self.turn('Saffola Gold 1 litre ka rate kya hai?')
+        self.assertIn('168', reply)
+        self.assertIn(offered['name'], reply)
+        self.turn('nahi')
+        self.confirm({'P001': 6}, 'haan')
+
+    def test_negated_number_corrects_the_line(self):
+        for words in ('Not 10, make it 12', 'दस नहीं, बारह कर दो', 'nahi 10 nahi, 12 kar do'):
+            with self.subTest(words=words):
+                self.setUp()
+                self.identify()
+                self.turn('Parachute 500 ml ke 10 pack')
+                self.turn('nahi')
+                self.turn(words)
+                self.confirm({'P001': 12}, 'haan')
+
 
 class TradeUp(RetailerCall):
     def setUp(self):

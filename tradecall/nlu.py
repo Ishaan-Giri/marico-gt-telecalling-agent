@@ -104,7 +104,13 @@ def normalize(text):
     text = re.sub(r'(?<!\S)(कर|दे|भेज|हटा|निकाल|रख|लिख|बता)\s+दो(?!\S)', r'\1दो', text)
     text = re.sub(r'(?<!\S)do(?=\s+(?:pack|packs|packet|packets|piece|pieces|peti|dabba|bottle|bottles|litre|liter|kg)\b)', '2', text)
     text = re.sub(r'(?<!\S)(ke|ka|ki)\s+do(?!\S)', r'\1 2', text)
-    return ' '.join(WORDS.get(token,token) for token in re.findall(r"[^\s,!?।;:]+",text))
+    text = ' '.join(WORDS.get(token,token) for token in re.findall(r"[^\s,!?।;:]+",text))
+    # "10 nahi, 12 kar do" / "nahi, 12 kar do": a negated number is replaced by the one that follows.
+    neg = r'(?:nahi|nahin|no|not|नहीं|नही)'
+    text = re.sub(rf'(?<!\S){neg}\s+(\d+)\s+{neg}\s+(\d+)(?!\S)', r'\2', text)
+    text = re.sub(rf'^{neg}\s+\d+\s+(?=(?:make it|make|change to|change it to|kar|karo|kardo)?\s*\d+(?:\s|$))', '', text)
+    text = re.sub(rf'(?<!\S)(\d+)\s+{neg}\s+(\d+)(?!\S)', r'\2', text)
+    return re.sub(rf'^{neg}\s+(?=\d+(?:\s|$))', '', text)
 
 PACK = re.compile(r'(?<![\w.])(\d+(?:\.\d+)?)\s*(ml|litre|kg|g)\b',re.I)
 TERMS = set("parachute saffola livon set wet nihar gold active coconut jasmine aloe oats masala serum hair gel deodorant cream honey peanut butter naturals".split())
