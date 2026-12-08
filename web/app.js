@@ -104,7 +104,7 @@ function beginBrowser(){
   if(e.error==='no-speech'&&voiceLoop&&active()){voiceMsg('I didn’t hear anything. Listening again…');setTimeout(()=>{if(voiceLoop&&active())beginBrowser();},300);return;}
   voiceLoop=false;
   const why={'not-allowed':'Microphone permission is blocked. Allow it from the icon in Chrome’s address bar, then press Microphone.','service-not-allowed':'Chrome’s speech service is blocked on this browser.','audio-capture':'No microphone was found. Check the input device in system sound settings.','network':'Chrome’s online speech service could not be reached. It needs internet and is not available in every Chrome build.','language-not-supported':'Chrome cannot recognise '+call.language+' speech.','aborted':'Listening stopped.'}[e.error]||('Microphone error: '+e.error+'.');
-  voiceMsg(why+' Type a reply'+(info.local_speech?', or choose Local English.':'.'));};
+  voiceMsg(why+' Type a reply'+(info.cloud_speech?', or choose Sarvam voice.':', or start the server with SARVAM_API_KEY set for Sarvam voice'+(info.local_speech?' (Local English works offline).':'.')));};
  r.onend=()=>{if(recognition===r){recognition=null;voiceLoop=false;micLabel('Microphone');voiceMsg('Listening stopped. Press Microphone to try again.');}};
  try{r.start();}catch{recognition=null;voiceLoop=false;micLabel('Microphone');voiceMsg('Could not start the microphone. Type a reply.');}
 }
