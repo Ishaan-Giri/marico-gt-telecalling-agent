@@ -55,8 +55,8 @@ If the retailer declines, or says “confirm” or “that’s all”, the agent
 |---|---|---|
 | Retailer asks for a person or a sales representative | Ends politely and hands over | Handoff task, with any draft basket |
 | Unclear speech, or speech recognised with low confidence | Asks again; after three unclear turns without progress, hands over | Handoff task |
-| Complaint about a previous order | Logs it and continues the order in progress | Complaint task with the retailer’s words |
-| Request for an extra discount or scheme | Quotes only the listed billing price and says a representative can discuss terms; no discount is applied | Not yet logged (planned) |
+| Complaint about a previous order | Logs it, tells the retailer which order is on record as their last, and continues the order in progress | Complaint task with the retailer’s words and the last order on record |
+| Request for an extra discount or scheme | Quotes only the listed billing price, says a representative can discuss terms, and returns to the open question; no discount is applied | Discount task with the retailer’s words |
 | Busy, or asks to be called later | Ends politely | Callback task with the retailer’s words (including any time they gave) and any draft basket. Turning those words into a scheduled slot is proposed for production. |
 | “Don’t call again” | Ends and blocks the outlet from future calls | Opt-out |
 | Wrong number or not the retailer | Ends without mentioning purchase history | Nothing about the outlet is disclosed |

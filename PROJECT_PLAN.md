@@ -8,7 +8,7 @@ The demo runs without an API key. The dialogue engine matches phrases and ranks 
 
 The next implementation needs to handle several intentions in one turn, keep an unanswered question through interruptions, and distinguish acceptance of an offer from confirmation of a read-back. English, Hindi and Hinglish are the first three varieties under test. Keep the application responsible for all basket edits and order commitment. Evaluate a free-tier language model only if held-out conversations show enough improvement to justify an online dependency. The demo must still work without a key.
 
-## Executable baseline · 8 December 2026
+## Executable baseline · 8 December 2026 (updated end of day)
 
 Run from the project root with Python. Each test starts with a fresh temporary SQLite database and imports the supplied workbook. The suite exercises the same conversation engine as the browser. No microphone or network is required.
 
@@ -16,7 +16,7 @@ Run from the project root with Python. Each test starts with a fresh temporary S
 python -B -m unittest discover -s tests -v
 ```
 
-Results after the 8 December conversation fixes (the morning baseline was 31 of 57):
+Results after the 8 December conversation fixes and the surprise-scenario rehearsal (the morning baseline was 31 of 57):
 
 | Suite | Passed | Failed | What the result covers |
 |---|---:|---:|---|
@@ -24,14 +24,16 @@ Results after the 8 December conversation fixes (the morning baseline was 31 of 
 | [Interruption cases I1–I10](tests/test_interruptions.py), English | 10 | 0 | Was 4 of 10. |
 | Same cases, Devanagari Hindi | 10 | 0 | Was 3 of 10. |
 | Same cases, Hinglish | 10 | 0 | Was 1 of 10. |
-| [Demo replays](tests/test_demo.py) | 7 | 0 | Hindi six-pack order, the brief’s dialogue (two versions), relevant small-bottle clarification, price question that survives a pack clarification, Hindi kept through one English question, and a mid-order callback that records the draft. |
+| [Demo replays](tests/test_demo.py) | 13 | 0 | Hindi six-pack order, the brief’s dialogue (two versions), relevant small-bottle clarification, price question that survives a pack clarification, Hindi kept through one English question, mid-order callback that records the draft, discount request logged without losing the open quantity, complaint during a cross-sell, accepting an offer by brand name, “Yes, confirm”, price question during a cross-sell, and negated-number corrections in three languages. |
 | [Order controls](tests/test_demo.py) | 3 | 0 | Verified the calling window and suppression, idempotent confirmation, and two concurrent calls competing for the last available stock. |
 | [Trade-up](tests/test_demo.py) | 1 | 0 | Accepting the 200 ml to 500 ml trade-up keeps at least the ordered volume. |
-| **Total** | **60** | **0** | **60 independently runnable text scenarios.** |
+| **Total** | **66** | **0** | **66 independently runnable text scenarios.** |
 
 These scripts were visible while the fixes were made, so they show the agent meets its stated behaviour, not how it handles wordings nobody has tried. The held-out evaluation that would measure that is deferred to the roadmap.
 
-What changed: “confirm” during an offer no longer adds the offered item. Callback requests in English, Hindi and Hinglish (“agle hafte phone karna”) are recognised and keep any draft basket in the follow-up task. A complaint is logged and the order continues. Price questions and language switches no longer replace an open quantity question. Order lines and a price question in one turn are both handled. Hindi stays the call language unless the retailer asks to switch or speaks two English sentences in a row. Romanised Hindi numbers, “do” (two) versus “kar do” (do it), and size words (“small bottle”, “bada pack”) are understood.
+Later the same day: complaints now name the outlet’s last order on record (reply and task), discount requests are logged and return to the open question, a complaint or language switch during a cross-sell repeats the offer, offers can be accepted by brand (“haan, saffola 3 pack”), “Yes, confirm” is accepted, and “10 nahi, 12 kar do” / “Not 10, make it 12” corrects the line. These were found by rehearsing the six surprise scenarios against the engine.
+
+What changed earlier: “confirm” during an offer no longer adds the offered item. Callback requests in English, Hindi and Hinglish (“agle hafte phone karna”) are recognised and keep any draft basket in the follow-up task. A complaint is logged and the order continues. Price questions and language switches no longer replace an open quantity question. Order lines and a price question in one turn are both handled. Hindi stays the call language unless the retailer asks to switch or speaks two English sentences in a row. Romanised Hindi numbers, “do” (two) versus “kar do” (do it), and size words (“small bottle”, “bada pack”) are understood.
 
 Failures are ordinary assertions. A failing run exits with a nonzero status and names the conversation and turn where the expectation first broke. To replay one failure:
 
@@ -80,27 +82,27 @@ Agreed on 8 December. The free-tier model evaluation and the held-out conversati
 | 8 Dec | Put the project under git (local only). | Done |
 | 8 Dec | Fix conversation failures in order: I4, I5, I1/I7, then I2/I6 and the remaining Hindi and Hinglish gaps. Rerun the full suite after each fix and update the baseline table. | Done: 59 of 59 |
 | 8 Dec | Write B (architecture) and C (business logic). | Done: [B](docs/B_architecture.md), [C](docs/C_business_logic.md). Also fixed a trade-up bug found while documenting C (10 × 200 ml became 1 × 500 ml); 60 of 60 tests pass. |
-| 9 Dec morning | Live microphone check in Chrome, one Hindi and one English call (needs the user at the machine). Fix what breaks. | |
-| 9 Dec | Write D (business impact) and E (roadmap and scale to 500,000 outlets a day). | |
-| 9 Dec | README, demo script, combined PDF, final test run and plan update. | |
+| 9 Dec morning | Live microphone check in Chrome, one Hindi and one English call (needs the user at the machine). Fix what breaks. | Open: needs the user. Done without a microphone on 8 Dec: a full Hindi call driven through the browser UI in headless Chrome (no script errors, order download link works), the full HTTP API path, and server voice playback. |
+| 9 Dec | Write D (business impact) and E (roadmap and scale to 500,000 outlets a day). | Done early (8 Dec): [D](docs/D_business_impact.md), [E](docs/E_roadmap.md). |
+| 9 Dec | README, demo script, combined PDF, final test run and plan update. | Done early (8 Dec): [README](README.md), [demo run sheet](docs/demo_script.md), [business-case.pdf](docs/business-case.pdf) (rebuild with `python3 docs/build_pdf.py`), 66 of 66 tests. Rerun after the microphone check. |
 
 ## Stages and next decisions
 
 | Stage | Acceptance check | Status and next work |
 |---|---|---|
 | 1. Map the brief and data | Join the 100 retailers, 20 SKUs, 1,000 purchase-history rows and 200 distributor stock rows. | Implemented. Use the 19 scenarios actually present in the workbook. |
-| 2. Strengthen the conversation (A) | Pass I1–I10 in English, Hindi and Hinglish. Preserve the original request and basket through interruptions. | All 30 interruption scripts pass. Still open: the complaint reply does not yet name the previous order from purchase history. |
+| 2. Strengthen the conversation (A) | Pass I1–I10 in English, Hindi and Hinglish. Preserve the original request and basket through interruptions. | All 30 interruption scripts pass. Complaints name the last order on record. Every line in the demo run sheet has been replayed through the engine. |
 | 3. Capture orders and handle exceptions (A) | Check SKU, pack, whole units and stock, read back the current basket, seek explicit confirmation and produce distributor JSON once. | Core order and stock controls pass. Complaints continue the call, and callbacks and handoffs keep the draft basket. Confirmation is accepted only directly after a read-back, and every basket change triggers a fresh read-back. |
-| 4. Verify the operator console (A) | Complete one Hindi and one English microphone call, download the order and recover from a speech-service failure. | Text paths exercised through the engine. Live microphone, end-to-end browser operation and download remain to be verified. The header link targets the missing file `docs/business-case.pdf`. |
+| 4. Verify the operator console (A) | Complete one Hindi and one English microphone call, download the order and recover from a speech-service failure. | Browser operation and download verified in headless Chrome; the Project brief link now serves the PDF. Live microphone calls remain (needs the user). |
 | 5. Measure generalisation and naturalness | Score independently written, unseen conversations by language and scenario. Have a retailer-role reviewer improvise three live voice calls. | The saved suite is the development baseline. Build a separate labelled development set and reserve independent conversations for the final comparison. |
-| 6. Write the supporting submission (B–E) | B covers architecture, speech, language understanding, inventory and the path to 500,000 outlets/day. C explains when to call, what and how much to recommend, when to cross-sell and when to escalate. D defines the engagement, productivity, conversion, order value, assortment and cost measures. E specifies rollout stages, owners and pilot exit criteria. | No B–E files are present in `docs/`. Use a worked retailer example for C and distinguish measured outcomes from scale and economic assumptions in B, D and E. |
-| 7. Package and rehearse | A reviewer can launch the app from a README, draw three scenarios, capture an order and rerun the tests. | Test instructions are available above. README, demo guide, project-brief PDF and Git setup remain outstanding. |
+| 6. Write the supporting submission (B–E) | B covers architecture, speech, language understanding, inventory and the path to 500,000 outlets/day. C explains when to call, what and how much to recommend, when to cross-sell and when to escalate. D defines the engagement, productivity, conversion, order value, assortment and cost measures. E specifies rollout stages, owners and pilot exit criteria. | Done: B–E in `docs/` and combined in `docs/business-case.pdf`. Measured results, workbook facts and production assumptions are labelled separately. |
+| 7. Package and rehearse | A reviewer can launch the app from a README, draw three scenarios, capture an order and rerun the tests. | README, demo run sheet, PDF and local git are in place. Remaining: a live rehearsal with a microphone. |
 
 ## How to use the results
 
 - **The order is protected.** “Confirm” at the optional offer no longer changes R002’s ₹1,056 draft. It moves straight to the read-back.
 - **The conversation is preserved.** Complaints, price questions and language switches now return to the retailer’s open request instead of replacing it.
-- **Measure before adding a runtime model (roadmap).** Label turns with their intents, SKU, pack, quantity, intended basket change and expected follow-up. Keep paraphrases of the same dialogue together when splitting development and evaluation data. Hold out independently written conversations from rule and prompt tuning. Compare completed tasks, lost requests, unintended basket changes and spoken response delay under the same conditions. The current 57 scripts are visible to developers and supply a regression baseline.
+- **Measure before adding a runtime model (roadmap).** Label turns with their intents, SKU, pack, quantity, intended basket change and expected follow-up. Keep paraphrases of the same dialogue together when splitting development and evaluation data. Hold out independently written conversations from rule and prompt tuning. Compare completed tasks, lost requests, unintended basket changes and spoken response delay under the same conditions. The current 66 scripts are visible to developers and supply a regression baseline.
 - **Rehearse with a microphone.** Listen for mistranscribed brands, pack sizes and quantities. Record transcript errors separately from interpretation failures and have the reviewer rate whether each reply answered the retailer naturally. The text results above measure neither speech accuracy nor retailer experience.
 
 ## Delivery boundaries

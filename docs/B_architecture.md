@@ -63,7 +63,7 @@ Prices are the workbook’s distributor billing prices. MRP is quoted only as re
 
 ## Testing
 
-60 automated conversation tests run in about 3 seconds with `python -B -m unittest discover -s tests -v`. They cover all 19 workbook scenarios, ten interruption scenarios in English, Hindi and Hinglish, the brief’s sample dialogue, and the order safeguards above. The tests measure the behaviour they were written for. How the agent handles wordings nobody has tried yet is not measured; that evaluation is in the roadmap (E).
+66 automated conversation tests run in about 3 seconds with `python -B -m unittest discover -s tests -v`. They cover all 19 workbook scenarios, ten interruption scenarios in English, Hindi and Hinglish, the brief’s sample dialogue, and the order safeguards above. The tests measure the behaviour they were written for. How the agent handles wordings nobody has tried yet is not measured; that evaluation is in the roadmap (E).
 
 ## Production architecture for 500,000 outlets a day
 
