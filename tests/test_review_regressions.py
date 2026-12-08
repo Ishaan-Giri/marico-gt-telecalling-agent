@@ -1,0 +1,191 @@
+"""Retailer wordings found in the 8 December review that no earlier test used.
+
+Each failed before the fix: some silently changed the order's meaning, some ended
+the call too early. The rule throughout: when unsure, ask, and leave the basket alone.
+"""
+from tests.call_case import RetailerCall
+from tradecall.languages import TEXT
+
+HI = TEXT['Hindi']
+
+
+class Boxes(RetailerCall):
+    def test_romanised_box_words_ask_instead_of_ordering_pieces(self):
+        for words in ('10 dabbe parachute 500 ml', 'parachute 500 ml 2 peti bhej do', 'send 10 cartons of parachute 500 ml'):
+            with self.subTest(words=words):
+                self.call = self.desk.start('R002')
+                self.identify()
+                self.assertEqual(self.turn(words), HI['boxes'])
+                self.basket({})
+
+    def test_box_count_is_not_carried_through_the_which_pack_question(self):
+        self.identify()
+        self.turn('नहीं')  # no open offer, so "parachute" alone needs a pack choice
+        self.turn('parachute 10 dabbe')
+        self.assertEqual(self.call['phase'], 'disambiguate')
+        self.turn('500 ml')
+        self.basket({})
+        self.assertEqual(self.call['pending'], ['P001'])
+
+    def test_plain_yes_to_a_quantity_question_asks_again(self):
+        self.identify()
+        self.turn('10 dabbe parachute 500 ml')
+        self.assertIn('कितने पैक', self.turn('हाँ'))
+        self.basket({})
+        self.turn('12')
+        self.basket({'P001': 12})
+
+
+class QuantityCorrections(RetailerCall):
+    def test_wanted_number_survives_either_word_order(self):
+        cases = {
+            'actually make it 20 not 15': 20,     # English: wanted number first
+            'make it 20, not 15': 20,
+            'not 15 but 20': 20,
+            '20 instead of 15': 20,
+            '15 ki jagah 20 kar do': 20,          # Hindi: wanted number last
+            '15 nahi, 18 kar do': 18,
+            '15, no, 18': 18,                     # spoken self-correction
+        }
+        for words, wanted in cases.items():
+            with self.subTest(words=words):
+                self.call = self.desk.start('R002')
+                self.identify()
+                self.turn('पैराशूट 500 ml 15 पैक')
+                self.turn('Review order')
+                self.turn(words)
+                self.readback({'P001': wanted})
+
+    def test_repeating_the_same_quantity_is_not_called_an_update(self):
+        self.identify()
+        self.turn('पैराशूट 500 ml 15 पैक')
+        self.turn('Review order')
+        reply = self.turn('make it 15')
+        self.assertNotIn(HI['added'], reply)
+        self.readback({'P001': 15})
+
+
+class Complaints(RetailerCall):
+    def test_described_complaints_are_logged_and_the_offer_repeated(self):
+        for words in ('last time you sent me the wrong product, I ordered saffola gold and got saffola active',
+                      'pichli baar jo maal aaya tha usme 2 packet phate hue the',
+                      'maine gold manga tha, active aaya'):
+            with self.subTest(words=words):
+                self.call = self.desk.start('R002')
+                self.identify()
+                offer = self.call['transcript'][-1]['text']
+                reply = self.turn(words)
+                self.assertTrue(reply.startswith(HI['complaint']), reply)
+                self.assertTrue(reply.endswith(offer), reply)
+                self.basket({})
+                self.assertEqual([kind for kind, _ in self.tasks()], ['complaint'])
+
+    def test_an_in_call_correction_is_not_a_complaint(self):
+        self.identify()
+        self.turn('parachute 500 ml 6 pack')
+        self.turn('no, wrong one, I meant 200 ml')
+        self.assertEqual(self.tasks(), [])
+
+
+class RefusalAndCallback(RetailerCall):
+    def test_refusal_then_callback_on_the_next_turn(self):
+        self.identify()
+        self.assertEqual(self.turn('nahi abhi kuch nahi chahiye'), HI['offer_callback'])
+        self.turn('haan theek hai, kal subah call kar lena', final=True)
+        self.assertEqual(self.call['outcome'], 'callback')
+        self.assertEqual(self.tasks(), [('callback', 'haan theek hai, kal subah call kar lena')])
+        self.assertEqual(self.orders(), [])
+
+    def test_plain_yes_to_the_offer_records_a_callback(self):
+        self.identify()
+        self.turn('Not interested')
+        self.turn('हाँ', final=True)
+        self.assertEqual(self.call['outcome'], 'callback')
+        self.assertEqual([kind for kind, _ in self.tasks()], ['callback'])
+
+    def test_second_refusal_ends_without_a_task(self):
+        self.identify()
+        self.turn('nothing today')
+        self.turn('nahi', final=True)
+        self.assertEqual(self.call['outcome'], 'declined')
+        self.assertEqual(self.tasks(), [])
+
+    def test_opt_out_ends_at_once(self):
+        self.identify()
+        self.turn('phone mat karna dobara', final=True)
+        self.assertEqual(self.call['outcome'], 'opt_out')
+        self.assertTrue(self.rows("SELECT 1 FROM suppressed WHERE retailer='R002'"))
+
+    def test_refusal_at_the_greeting_gets_the_offer_too(self):
+        self.turn('नहीं')
+        self.assertEqual(self.call['phase'], 'callback_offer')
+        self.turn('kal call karna', final=True)
+        self.assertEqual(self.call['outcome'], 'callback')
+
+    def test_ordering_after_the_offer_carries_on(self):
+        self.identify()
+        self.turn('nothing today')
+        self.turn('achha ruko, parachute 500 ml 4 pack bhej do')
+        self.assertEqual(self.call['cart'], {'P001': 4})
+
+
+class Volumes(RetailerCall):
+    def setUp(self):
+        super().setUp()
+        self.identify()
+        self.turn('parachute 500 ml 15 pack')
+        self.assertEqual(self.call['offered']['sku'], 'P008')  # Saffola Active 1 litre
+
+    def test_litres_of_the_offered_pack_become_packs_and_are_said(self):
+        reply = self.turn('haan 5 litre bhej dena')
+        self.assertIn(HI['converted'].format(volume='5 litre', qty=5, name='Saffola Active 1 litre'), reply)
+        self.basket({'P001': 15, 'P008': 5})
+
+    def test_conversion_is_said_before_a_stock_limit(self):
+        available = self.initial_stock['P008']
+        reply = self.turn(f'haan {available + 4} litre bhej dena')
+        self.assertTrue(reply.startswith(HI['converted'].format(
+            volume=f'{available + 4} litre', qty=available + 4, name='Saffola Active 1 litre')), reply)
+        self.assertIn(f'{available} पैक उपलब्ध', reply)
+        self.basket({'P001': 15})
+
+
+class SameAsLastTime(RetailerCall):
+    def test_names_the_product_and_quantity_before_adding(self):
+        self.identify()
+        reply = self.turn('ok send the same as last time')
+        self.assertIn('Parachute Advansed Aloe Vera 200 ml', reply)
+        self.assertIn('9 पैक', reply)
+        self.basket({})
+        self.turn('हाँ')
+        self.assertEqual(self.call['cart'], {'P005': 9})
+
+    def test_without_an_open_product_offers_the_last_order(self):
+        self.identify()
+        self.turn('नहीं')  # decline the opening suggestion; no product is open now
+        reply = self.turn('pichli baar jitna bhej do')
+        self.assertIn('Parachute Coconut Oil 200 ml', reply)  # R002's most recent order: 3 packs, 16 days ago
+        self.basket({})
+        self.turn('हाँ')
+        self.assertEqual(self.call['cart'], {'P002': 3})
+
+
+class Wording(RetailerCall):
+    def test_out_of_stock_is_said_plainly(self):
+        self.identify()
+        reply = self.turn('livon serum 100 ml 5 pieces chahiye')
+        self.assertTrue(reply.startswith(HI['out'].format(name='Livon Serum 100 ml')), reply)
+        self.assertNotIn(' 0 ', reply)
+        self.basket({})
+
+    def test_two_plain_english_sentences_switch_the_call(self):
+        self.identify()
+        self.turn('what do you have for me today')
+        self.turn('ok send the same as last time')
+        self.assertEqual(self.call['language'], 'English')
+
+    def test_hinglish_keeps_hindi(self):
+        self.identify()
+        self.turn('parachute 500 ml ke 15 bhej do')
+        self.turn('aur saffola gold 1 litre ke 4 bhi')
+        self.assertEqual(self.call['language'], 'Hindi')

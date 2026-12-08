@@ -63,7 +63,7 @@ Prices are the workbook’s distributor billing prices. MRP is quoted only as re
 
 ## Testing
 
-77 automated tests (68 conversation, 9 for the Sarvam integration against a local stand-in) run in about 7 seconds with `python -B -m unittest discover -s tests -v`. They cover all 19 workbook scenarios, ten interruption scenarios in English, Hindi and Hinglish, the brief’s sample dialogue, and the order safeguards above. The tests measure the behaviour they were written for. How the agent handles wordings nobody has tried yet is not measured; that evaluation is in the roadmap (E).
+97 automated tests (88 conversation, 9 for the Sarvam integration against a local stand-in) run in about 9 seconds with `python -B -m unittest discover -s tests -v`. They cover all 19 workbook scenarios, ten interruption scenarios in English, Hindi and Hinglish, the brief’s sample dialogue, the order safeguards above, and 20 wordings found in an internal review (romanised box words, “make it 20, not 15”, described complaints, refusal then callback, volumes such as “10 litre”, “same as last time”). Every test also checks that the agent says the basket was updated only when it changed. The tests measure the behaviour they were written for. How the agent handles wordings nobody has tried yet is not measured; that evaluation is in the roadmap (E).
 
 ## Production architecture for 500,000 outlets a day
 

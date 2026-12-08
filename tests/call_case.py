@@ -8,6 +8,7 @@ from uuid import uuid4
 
 from tradecall.agent import Desk
 from tradecall.data import Catalog, connect, initialize
+from tradecall.languages import TEXT
 
 
 class RetailerCall(unittest.TestCase):
@@ -38,8 +39,13 @@ class RetailerCall(unittest.TestCase):
 
     def turn(self, words, *, confidence=None, final=False):
         self.assertIsNone(self.call['outcome'], f'Call ended before {words!r}')
+        before = dict(self.call['cart'])
         self.call = self.desk.turn(self.call['id'], words, self.call['version'],
                                    uuid4().hex, confidence)
+        reply = self.call['transcript'][-1]
+        # Every scenario: the agent may say the basket was updated only when it actually changed.
+        if TEXT[reply['language']]['added'] in reply['text']:
+            self.assertNotEqual(self.call['cart'], before, f'"Updated" claimed after {words!r} with no change')
         if not final:
             self.assertEqual(self.orders(), [], f'Premature order following {words!r}')
         return self.call['transcript'][-1]['text']

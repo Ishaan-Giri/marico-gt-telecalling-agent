@@ -27,7 +27,8 @@ Results after the 8 December conversation fixes and the surprise-scenario rehear
 | [Demo replays](tests/test_demo.py) | 15 | 0 | Hindi six-pack order, the brief’s dialogue (two versions), relevant small-bottle clarification, price question that survives a pack clarification, Hindi kept through one English question, mid-order callback that records the draft, discount request logged without losing the open quantity, complaint during a cross-sell, accepting an offer by brand name, “Yes, confirm”, price question during a cross-sell, negated-number corrections in three languages, “who are you?” answered, and a quantity kept through a which-pack question. |
 | [Order controls](tests/test_demo.py) | 3 | 0 | Verified the calling window and suppression, idempotent confirmation, and two concurrent calls competing for the last available stock. |
 | [Trade-up](tests/test_demo.py) | 1 | 0 | Accepting the 200 ml to 500 ml trade-up keeps at least the ordered volume. |
-| **Total** | **68** | **0** | **68 independently runnable text scenarios.** |
+| [Review regressions](tests/test_review_regressions.py) | 20 | 0 | Added 8 Dec night: the wordings from the project review (see below). |
+| **Total** | **88** | **0** | **88 independently runnable text scenarios** (plus 9 Sarvam tests: 97 overall). Every turn of every scenario also checks that “updated” is said only when the basket changed. |
 
 These scripts were visible while the fixes were made, so they show the agent meets its stated behaviour, not how it handles wordings nobody has tried. The held-out evaluation that would measure that is deferred to the roadmap.
 
@@ -110,10 +111,25 @@ The review drove the engine with retailer wordings that no test uses. The 77 sav
 - **Ended too early:** “nahi, abhi kuch nahi chahiye” ends the call at once, so a retailer who refuses and then agrees to a callback on the next turn never gets the chance. The surprise scenario expects exactly this. Only refusal plus callback in one sentence works today.
 - **Wording:** a stocked-out product is reported as “0 packs available”.
 
-**Proposed for 9 December (awaiting the user's decision):**
+**Step 2 done (8 December night).** All the wrong-result and early-ending cases above are fixed, each with a regression test in [test_review_regressions.py](tests/test_review_regressions.py):
+
+- **Boxes.** “Dabbe/peti/cartons” ask for the pack count. A box count is never carried into a pack quantity.
+- **Negated numbers.** In English the wanted number comes first (“20, not 15”, “20 instead of 15”). In Hindi it comes last (“15 ki jagah 20”, “10 nahi, 12”).
+- **“Updated”.** It is said only when the basket changed. A shared check in the test harness enforces this on every turn of every test.
+- **Complaints.** Described complaints are logged: damaged, short or wrong goods next to a delivery word, or “ordered X, got Y”. “No, wrong one, I meant 200 ml” stays an in-call correction.
+- **Refusals.** An ordinary refusal, including at the greeting, gets one callback offer. A yes or a time records the callback. A second refusal ends the call with no task. An opt-out still ends at once. Starting an order instead carries on.
+- **Volumes.** “10 litre” resolves the product first (the named or offered one). It is converted only when the volume divides the pack exactly, and the conversion is said aloud, including before a stock limit.
+- **“Same as last time”.** The agent names the SKU and its last quantity, or the outlet's last order, and asks before adding.
+- **Smaller fixes.** Stocked-out products are said plainly. A bare “haan” to a quantity question repeats the question. Plain English sentences count towards the English switch; romanised Hindi keeps Hindi.
+
+The demo run sheet's sections were replayed through the engine afterwards, and B–E, the README and the run sheet were updated. Still not understood: open questions such as “kya naya aaya hai”. Those are left to the language-model trial.
+
+The held-out set is being kept from the developer: `retailer-holdout-v1.json` is git-ignored and must not be read until the language-model trial is ready to be scored.
+
+**Remaining for 9 December:**
 
 1. Live Sarvam voice check by the user.
-2. Fix the wrong-result and early-ending cases in the rules, with tests, because the demo must stay safe without any key.
+2. ~~Fix the wrong-result and early-ending cases in the rules.~~ Done; see above.
 3. Optionally, a key-gated language-model understanding layer that proposes structured actions, which the rule engine validates. It would be measured on a held-out set of unscripted turns written before tuning.
 4. Update B–E, rebuild the PDF, rehearse all six surprise scenarios by voice, and record a backup demo video.
 
@@ -133,7 +149,7 @@ The review drove the engine with retailer wordings that no test uses. The 77 sav
 
 - **The order is protected.** “Confirm” at the optional offer no longer changes R002’s ₹1,056 draft. It moves straight to the read-back.
 - **The conversation is preserved.** Complaints, price questions and language switches now return to the retailer’s open request instead of replacing it.
-- **Measure before adding a runtime model (roadmap).** Label turns with their intents, SKU, pack, quantity, intended basket change and expected follow-up. Keep paraphrases of the same dialogue together when splitting development and evaluation data. Hold out independently written conversations from rule and prompt tuning. Compare completed tasks, lost requests, unintended basket changes and spoken response delay under the same conditions. The current 68 scripts are visible to developers and supply a regression baseline.
+- **Measure before adding a runtime model (roadmap).** Label turns with their intents, SKU, pack, quantity, intended basket change and expected follow-up. Keep paraphrases of the same dialogue together when splitting development and evaluation data. Hold out independently written conversations from rule and prompt tuning. Compare completed tasks, lost requests, unintended basket changes and spoken response delay under the same conditions. The current 88 scripts are visible to developers and supply a regression baseline.
 - **Rehearse with a microphone.** Listen for mistranscribed brands, pack sizes and quantities. Record transcript errors separately from interpretation failures and have the reviewer rate whether each reply answered the retailer naturally. The text results above measure neither speech accuracy nor retailer experience.
 
 ## Delivery boundaries

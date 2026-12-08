@@ -80,7 +80,10 @@ class WorkbookScenarios(RetailerCall):
 
     def test_CS09_decline(self):
         self.identify()
-        self.turn('Not interested')
+        # One optional callback offer, then a second refusal ends the call with no task.
+        self.assertIn('दोबारा कॉल', self.turn('Not interested'))
+        self.assertIsNone(self.call['outcome'])
+        self.turn('नहीं')
         self.assertEqual(self.call['outcome'], 'declined')
         self.assertEqual(self.tasks(), [])
 

@@ -16,7 +16,7 @@ ALIASES = {
  'litre': 'लीटर लिटर লিটার லிட்டர் లీటర్ લીટર ಲೀಟರ್ ലിറ്റർ ଲିଟର',
  'kg': 'किलो কিলো கிலோ కిలో કિલો ಕಿಲೋ കിലോ କିଲୋ',
  'g': 'ग्राम গ্রাম கிராம் గ్రాము ગ્રામ ಗ್ರಾಂ ഗ്രാം ଗ୍ରାମ',
- 'box': 'डिब्बे डब्बे पेटी বাক্স பெட்டி పెట్టెలు બોક્સ ಪೆಟ್ಟಿಗೆ പെട്ടി ବାକ୍ସ',
+ 'box': 'dabba dabbe dabbon dibba dibbe dibbon peti petiyan petiyaan petti petty डिब्बा डिब्बे डब्बा डब्बे पेटी पेटियाँ বাক্স பெட்டி పెట్టెలు બોક્સ ಪೆಟ್ಟಿಗೆ പെട്ടി ବାକ୍ସ',
 }
 NUMBERS = {
  '1':'one ek एक এক ஒன்று ఒకటి એક ಒಂದು ഒന്ന് ଏକ', '2':'two दो दोन দুই இரண்டு రెండు બે ಎರಡು രണ്ട് ଦୁଇ',
@@ -35,11 +35,11 @@ PHRASES = {
  'wrong':"wrong number|wrong retailer|not the owner|not the named retailer|not my shop|गलत नंबर|गलत दुकान|चुकीचा नंबर|ভুল নম্বর|தவறான எண்|ખોટો નંબર|తప్పు నంబర్|ತಪ್ಪು ಸಂಖ್ಯೆ|തെറ്റായ നമ്പർ|ଭୁଲ ନମ୍ବର",
  'whoami':"who are you|who is this|who is calling|who's calling|who is speaking|which company|aap kaun|aap kon|app kaun|app kon|kaun bol raha|kon bol raha|kaun bol rahe|kon bol rahe|kaun ho aap|kon ho aap|kahan se bol|kaha se bol|आप कौन|कौन बोल रहा|कौन बोल रहे|कहाँ से बोल",
  'complaint':"complaint|incorrect previous order|wrong quantity|last order was wrong|last order arrived with the wrong quantity|damaged delivery|missing delivery|short delivery|was charged twice|complain|shikayat|maal kam aaya|kam maal aaya|galat maal|galat order aaya|शिकायत|गलत सामान|तक्रार|অভিযোগ|புகார்|ફરિયાદ|ఫిర్యాదు|ದೂರು|പരാതി|ଅଭିଯୋଗ",
- 'callback':"call me back|call back|callback|call after|call tomorrow|call later|call me tomorrow|call me later|call me next week|call next week|call me on|i am busy|I'm busy|busy hoon|busy hu|abhi busy|agle hafte|agle week|kal phone|kal call|baad mein phone|baad me phone|baad mein call|baad me call|phone karna|phone kar dena|call karna|call kar dena|व्यस्त|बाद में|फिर फोन|अगले हफ्ते|अगले हफ़्ते|कल फोन|फोन करना|फोन कर देना|नंतर फोन|পরে ফোন|পিছত ফোন|பிறகு அழை|પછી ફોન|తర్వాత కాల్|ನಂತರ ಕರೆ|പിന്നെ വിളി|ପରେ ଫୋନ",
+ 'callback':"call me back|call back|callback|call after|call tomorrow|call later|call me tomorrow|call me later|call me next week|call next week|call me on|i am busy|I'm busy|busy hoon|busy hu|abhi busy|agle hafte|agle week|kal phone|kal call|baad mein phone|baad me phone|baad mein call|baad me call|phone karna|phone kar dena|phone kar lena|phone kar lijiye|phone kijiye|call karna|call kar dena|call kar lena|call kar lijiye|call kijiye|call karo|phone karo|व्यस्त|बाद में|फिर फोन|अगले हफ्ते|अगले हफ़्ते|कल फोन|फोन करना|फोन कर देना|नंतर फोन|পরে ফোন|পিছত ফোন|பிறகு அழை|પછી ફોન|తర్వాత కాల్|ನಂತರ ಕರೆ|പിന്നെ വിളി|ପରେ ଫୋନ",
  'human':"human|representative|sales rep|speak to a person|agent se baat|insaan se baat|kisi aadmi se baat|salesman se baat|प्रतिनिधि|प्रतिनिधी|প্রতিনিধি|பிரதிநிதி|પ્રતિનિધિ|ప్రతినిధి|ಪ್ರತಿನಿಧಿ|പ്രതിനിധി|ପ୍ରତିନିଧି",
  'discount':"discount|special rate|scheme|extra margin|chhoot|chhut|छूट|सवलत|ছাড়|ரியாயத்து|சலுகை|છૂટ|రాయితీ|ರಿಯಾಯಿತಿ|ഇളവ്|ରିହାତି|ৰেহাই",
  'insight':"competitor|other brand promotion|rival brand|दूसरे ब्रांड|प्रतिस्पर्धी",
- 'decline':"not interested|no order today|don't need anything|do not need anything|nothing today|fully stocked|stocked up|no thanks goodbye|kuch nahi chahiye|abhi kuch nahi|order nahi chahiye|nahi chahiye abhi|abhi nahi chahiye|अभी नहीं चाहिए|ऑर्डर नहीं चाहिए|नको आहे|কিছু লাগবে না|எதுவும் வேண்டாம்|ઓર્ડર નથી|ఆర్డర్ వద్దు|ಆರ್ಡರ್ ಬೇಡ|ഓർഡർ വേണ്ട|ଅର୍ଡର ଦରକାର ନାହିଁ",
+ 'decline':"not interested|nothing|nothing today|nothing else|kuch nahi|kuchh nahi|aur kuch nahi|कुछ नहीं|और कुछ नहीं|no order today|don't need anything|do not need anything|nothing today|fully stocked|stocked up|no thanks goodbye|kuch nahi chahiye|abhi kuch nahi|order nahi chahiye|nahi chahiye abhi|abhi nahi chahiye|अभी नहीं चाहिए|ऑर्डर नहीं चाहिए|नको आहे|কিছু লাগবে না|எதுவும் வேண்டாம்|ઓર્ડર નથી|ఆర్డర్ వద్దు|ಆರ್ಡರ್ ಬೇಡ|ഓർഡർ വേണ്ട|ଅର୍ଡର ଦରକାର ନାହିଁ",
  'summary':"review|read back|readback|checkout|check out|summary|that's all|that is all|place my order|finish order|total batao|total bata do|total kitna|order sunao|order batao|bas itna hi|bas itna|ऑर्डर सुनाओ|कुल बताओ|सारांश|হিসাব|மொத்தம்|કુલ|మొత్తం|ಒಟ್ಟು|ആകെ|ମୋଟ|মুঠ",
  'repeat':"unclear|could not hear|can't hear|repeat please|samajh nahi aaya|phir se bolo|dobara bolo|सुनाई नहीं|दोहराइए",
  'price':"price|cost|mrp|billing rate|how much does|what rate|daam|dam kya|rate kya|kya rate|ka rate|rate batao|kitne ka|kitne ki|keemat|kimat|bhav|भाव|दाम|कीमत|किंमत|দাম|விலை|ભાવ|ధర|ದರ|വില|ଦର",
@@ -48,7 +48,7 @@ PHRASES = {
  'remove':"remove|drop the|delete|hata do|hatao|hata|nikal do|nikalo|हटा|निकाल|বাদ দিন|நீக்கு|કાઢો|తొలగించు|ತೆಗೆದು|നീക്കൂ|ହଟାନ୍ତୁ",
  'uncertain':"a few|some more|few more than last time|couple more|thoda zyada|thode aur|kuch zyada|thoda aur|थोड़े|कुछ और|कुछ पैक",
 }
-YES = "yes|yeah|yep|sure|ok|okay|yes please|that's right|speaking|yes speaking|this is the owner|haan|han|haa|haanji|haan ji|ji haan|ji|bilkul|theek hai|thik hai|बिल्कुल|ठीक है|हाँ जी|हाँ|हां|जी|जी हाँ|जी हां|हो|হ্যাঁ|হয়|ஆம்|ஆமாம்|అవును|ಹೌದು|അതെ|હા|ହଁ".split('|')
+YES = "yes|yeah|yep|sure|ok|okay|fine|alright|all right|ok ji|achha|acha|accha|achcha|thik|theek|yes please|that's right|speaking|yes speaking|this is the owner|haan|han|haa|haanji|haan ji|ji haan|ji|bilkul|theek hai|thik hai|बिल्कुल|ठीक है|हाँ जी|हाँ|हां|जी|जी हाँ|जी हां|हो|হ্যাঁ|হয়|ஆம்|ஆமாம்|అవును|ಹೌದು|അതെ|હા|ହଁ".split('|')
 NO = "no|no thanks|no thank you|skip|skip it|no more|nahi|nahin|nahi chahiye|nahi ji|नहीं|नही|नको|না|নালাগে|இல்லை|కాదు|వద్దు|ಬೇಡ|ಇಲ್ಲ|ഇല്ല|ના|ନା".split('|')
 CONFIRM = "confirm|confirm order|confirm the order|i confirm|yes confirm|yes confirm the order|place the order|yes place it|place it|go ahead|confirmed|haan confirm kar dijiye|confirm kar do|confirm kar dijiye|confirm karo|haan confirm|order confirm|pakka|pakka kar do|haan pakka|order pakka|पक्का कर दीजिए|पक्का|ऑर्डर पक्का करें|पुष्टि करें|खात्री करा|নিশ্চিত করুন|নিশ্চিত কৰক|உறுதி செய்|ખાતરી કરો|ఖరారు చేయండి|ಖಚಿತಪಡಿಸಿ|ഉറപ്പിക്കുക|ନିଶ୍ଚିତ କରନ୍ତୁ".split('|')
 
@@ -61,6 +61,30 @@ def contains(text, part):
 def ngrams(s):
     s = ' ' + s + ' '
     return Counter(s[i:i+n] for n in (2,3,4) for i in range(len(s)-n+1))
+
+# A wrong or damaged delivery, described rather than named ("2 packet phate hue the",
+# "you sent Saffola Active instead of Gold"). "Wrong" alone may be an in-call correction,
+# so it counts only next to a word about what was delivered.
+DEFECT = re.compile(r"\b(?:damaged|broken|leak(?:ing|ed|y)?|torn|expired|defective|spoil(?:t|ed)|tampered"
+                    r"|phat[aei]|t(?:oo|u)t[aei]|kharab)\b|फट[ाेी]|टूट[ाेी]|खराब|लीक")
+SHORT = re.compile(r"\b(?:kam (?:aay|ay|mil|diy)[aei]|less quantity|(?:received|got|sent) less|short (?:supply|delivered)"
+                   r"|not delivered|never (?:arrived|came|delivered)|did(?:n't| not) (?:arrive|come|get delivered)"
+                   r"|nahi?n? (?:aay|pahunch|pahuch)[aei])\b|कम (?:आय|मिल)|नहीं (?:आय|पहुँच|पहुंच)")
+WRONG = re.compile(r"\b(?:wrong|galat|ghalat|incorrect|instead of|ki jagah|ke bajaye)\b|गलत|की जगह")
+DELIVERED = re.compile(r"\b(?:sent|delivered|delivery|received|got|came|arrived|supplied|billed|charged|last time"
+                       r"|last order|previous order|aay[aei]|aya|bhej[aei]|mil[aei]|diy[aei]|pichh?l[ie]|pichh?le)\b"
+                       r"|आया|आए|आई|भेजा|भेजे|मिला|मिले|पिछली|पिछले")
+ORDERED = re.compile(r"\b(?:ordered|order kiya tha|mang(?:a|aya|waya|vaya) tha)\b.*\b(?:got|received|sent|aay[aei]|mil[aei]|bhej[aei])\b")
+
+def complaint_like(text):
+    return bool(DEFECT.search(text) or SHORT.search(text) or ORDERED.search(text)
+                or (WRONG.search(text) and DELIVERED.search(text)))
+
+# "Same as last time": the retailer wants the history read back, not a guess.
+SAME = re.compile(r"\bsame (?:as (?:last time|before|last order|the last order|previous|usual)|order|again|quantity)\b"
+                  r"|\b(?:repeat|usual) (?:the |my )?(?:last |previous )?order\b|\bas usual\b"
+                  r"|\b(?:pichh?li baar|pichh?le (?:baar|order)|last time) (?:jaisa|jaise|jitna|jitne|wala|wali|wale)\b"
+                  r"|\bwahi (?:bhej|de|kar|order)|पिछली बार (?:जैसा|जितना|वाला)")
 
 class IntentIndex:
     """Nearest training utterance by TF-IDF cosine. Low similarity abstains."""
@@ -79,6 +103,8 @@ class IntentIndex:
         for key, phrase, _ in self.docs:
             if contains(text,phrase):
                 return key
+        if complaint_like(text):
+            return 'complaint'
         query = self.vector(ngrams(text))
         best = (0,None)
         for (key,_,_), vec in zip(self.docs,self.vectors):
@@ -106,11 +132,15 @@ def normalize(text):
     text = re.sub(r'(?<!\S)do(?=\s+(?:pack|packs|packet|packets|piece|pieces|peti|dabba|bottle|bottles|litre|liter|kg)\b)', '2', text)
     text = re.sub(r'(?<!\S)(ke|ka|ki)\s+do(?!\S)', r'\1 2', text)
     text = ' '.join(WORDS.get(token,token) for token in re.findall(r"[^\s,!?।;:]+",text))
-    # "10 nahi, 12 kar do" / "nahi, 12 kar do": a negated number is replaced by the one that follows.
+    # English puts the wanted number first ("make it 20, not 15", "20 instead of 15").
+    text = re.sub(r'(?<!\S)(\d+)\s+(?:not|instead of|rather than)\s+\d+(?!\S)', r'\1', text)
+    text = re.sub(r'(?<!\S)(?:not|instead of)\s+\d+\s+(?:but\s+|make it\s+|make\s+)?(?=\d+(?:\s|$))', '', text)
+    # Hindi puts it last ("15 ki jagah 20", "10 nahi, 12 kar do"), as does a spoken self-correction ("15, no, 20").
+    text = re.sub(r'(?<!\S)\d+\s+(?:ki jagah|ke bajaye|ke bajay|ke badle|की जगह|के बजाय|के बदले)\s+(\d+)(?!\S)', r'\1', text)
     neg = r'(?:nahi|nahin|no|not|नहीं|नही)'
     text = re.sub(rf'(?<!\S){neg}\s+(\d+)\s+{neg}\s+(\d+)(?!\S)', r'\2', text)
     text = re.sub(rf'^{neg}\s+\d+\s+(?=(?:make it|make|change to|change it to|kar|karo|kardo)?\s*\d+(?:\s|$))', '', text)
-    text = re.sub(rf'(?<!\S)(\d+)\s+{neg}\s+(\d+)(?!\S)', r'\2', text)
+    text = re.sub(r'(?<!\S)(\d+)\s+(?:nahi|nahin|no|नहीं|नही)\s+(\d+)(?!\S)', r'\2', text)
     return re.sub(rf'^{neg}\s+(?=\d+(?:\s|$))', '', text)
 
 PACK = re.compile(r'(?<![\w.])(\d+(?:\.\d+)?)\s*(ml|litre|kg|g)\b',re.I)
@@ -152,7 +182,16 @@ def ground(text, products, prior=None):
             return matching, PACK.sub('',text, count=1), True
         # The workbook explicitly permits a volume request for Saffola Gold in 1 L packs.
         if unit=='litre' and pool and all(products[s]['Product_Name']=='Saffola Gold' for s in pool):
-            return [s for s in pool if products[s]['Pack_Size']=='1 litre'], text[:pack.start()]+pack[1]+text[pack.end():],True
+            return [s for s in pool if products[s]['Pack_Size']=='1 litre'], text, True
+        # "Haan, 10 litre bhej dena" to a 1-litre offer: a volume, not a pack size. The product must already
+        # be known; keep packs that divide it exactly and let the caller convert and say the conversion.
+        if len(re.findall(r'\d+(?:\.\d+)?',text))==1:
+            wanted = float(pack[1]) * (1000 if unit in ('litre','kg') else 1)
+            family = ('ml','litre') if unit in ('ml','litre') else ('g','kg')
+            fits = [s for s in pool if products[s]['Pack_Size'].split()[1] in family
+                    and wanted > volume(products[s]) and wanted % volume(products[s]) == 0]
+            if fits:
+                return fits, text, True
         return [],text,True
     return pool,text,bool(words)
 

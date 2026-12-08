@@ -44,7 +44,7 @@ One English sentence on its own doesn't switch the call, because Hindi speakers 
 
 | Retailer says | Agent does |
 |---|---|
-| Livon serum 100 ml ke 3 pack | “Livon Serum 100 ml के 0 पैक उपलब्ध हैं” (0 packs available). Offers Livon Serum 50 ml, which is in stock |
+| Livon serum 100 ml ke 3 pack | “Livon Serum 100 ml अभी आपके वितरक के पास स्टॉक में नहीं है” (out of stock with your distributor). Offers Livon Serum 50 ml, which is in stock |
 | haan, 50 ml ke 3 pack de do | Adds Livon Serum 50 ml × 3 |
 | nahi | Declines the cross-sell. Read-back, ₹252 |
 | confirm | Order placed |
@@ -71,7 +71,7 @@ For a quantity above stock, say “Saffola Active 1 litre ke 10 pack”. Only 6 
 | nahi 10 nahi, 12 kar do | Changes only that line to 12 and reads back again (₹2,112). Any earlier confirmation is void |
 | haan | Order placed for 12 |
 
-“Actually make it 15”, “500 ml 15 kar do” and “दस नहीं, बारह कर दो” also work.
+“Actually make it 15”, “make it 20, not 15”, “20 instead of 15”, “15 ki jagah 20 kar do”, “500 ml 15 kar do” and “दस नहीं, बारह कर दो” also work. In English the wanted number comes first; in Hindi it comes last. Repeating the same quantity is read back without claiming an update.
 
 ### Retailer asks for 10 boxes instead of 10 pieces
 
@@ -80,13 +80,24 @@ For a quantity above stock, say “Saffola Active 1 litre ke 10 pack”. Only 6 
 | Parachute 500 ml ke 10 box | Explains that it doesn't have a box conversion and asks how many individual packs. Nothing is added |
 | 10 pieces | Adds 10 packs |
 
+“10 dabbe”, “2 peti” and “10 cartons” get the same question. A volume is different: “haan, 5 litre bhej dena” to the Saffola Active 1 litre offer is converted and said aloud (“5 litre यानी Saffola Active 1 litre के 5 पैक”) before it is added.
+
 The workbook gives no pack-per-box figure, so guessing would risk a wrong order. Learning the conversion from distributor data is in the roadmap.
 
 ### Retailer refuses an order but agrees to a callback
 
 | Retailer says | Agent does |
 |---|---|
-| Abhi kuch nahi chahiye, agle hafte phone karna | Thanks the retailer and ends the call. No order is created |
+| Abhi kuch nahi chahiye, agle hafte phone karna | Records the callback and ends the call. No order is created |
+
+Or over two turns:
+
+| Retailer says | Agent does |
+|---|---|
+| Abhi kuch nahi chahiye | “कोई बात नहीं। क्या मैं किसी और दिन दोबारा कॉल करूँ?” Offers one callback instead of hanging up |
+| haan, agle hafte phone karna | Records the callback and ends the call. No order is created |
+
+A second “nahi” ends the call with no task. “Phone mat karna” (don't call) ends it at once and blocks the outlet.
 
 **Point out:** the Follow-ups page holds a callback task with the retailer's words. If the retailer had already started a basket, the task would include it.
 
@@ -102,5 +113,5 @@ The workbook gives no pack-per-box figure, so guessing would risk a wrong order.
 ## Questions the panel may ask
 
 - **Where's the AI?** The agent interprets free speech in 11 languages, including Hinglish numbers, sizes and corrections. It ranks products from purchase history and picks one cross-sell per call. Prices, stock and order commitment stay deterministic on purpose, so the agent can never invent a price or place an unconfirmed order. E explains where a language model fits in production and how it would be evaluated first.
-- **How do you know it works?** `python -B -m unittest discover -s tests -v` runs 77 tests in about 7 seconds, including all 19 workbook scenarios.
+- **How do you know it works?** `python -B -m unittest discover -s tests -v` runs 97 tests in about 9 seconds, including all 19 workbook scenarios and 20 retailer wordings found in our own review that earlier tests missed.
 - **What does it cost?** ₹0 without a key, or about ₹3–4 per call with Sarvam voice. D and E estimate ₹4–13 per 3-minute call in production, against about ₹19.50 for a human telecaller.

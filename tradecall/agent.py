@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from .data import connect, label, now, pack_json
 from .languages import LOCALES, TEXT
-from .nlu import PACK, CONFIRM, INDEX, NO, TERMS, YES, clean, contains, ground, normalize, quantity
+from .nlu import PACK, CONFIRM, INDEX, NO, SAME, TERMS, YES, clean, contains, ground, normalize, quantity, volume
 
 
 class Problem(Exception):
@@ -22,7 +22,12 @@ LANG_NAMES.update({l.lower():l for l in LOCALES})
 
 
 QUESTIONS = ('price','stock')
-ENGLISH = re.compile(r"\b(?:i|we|please|want|send|would|like|can|you|what|is|price|need|give|me|the|make|it|order|packs)\b")
+BOX = re.compile(r'\b(box(?:es)?|cartons?|cases?|crates?)\b')
+ENGLISH = re.compile(r"\b(?:i|we|please|want|send|would|like|can|you|what|is|price|need|give|me|the|make|it|order|packs"
+                     r"|same|as|last|time|have|for|today|my|this|that|how|much|all|thanks|not|are|was|of|and|to)\b")
+# Romanised Hindi words: a sentence with these is Hinglish, which keeps the Hindi call language.
+HINGLISH = re.compile(r"\b(?:haan|han|hai|hain|kar|karo|kardo|bhej|bhejo|bhejdo|dena|dijiye|nahi|nahin|ke|ka|ki|ko|ji"
+                      r"|chahiye|aur|mein|hoon|hu|tha|thi|wala|wali|baat|kya|kitna|kitne|achha|accha|theek|thik|bhai|abhi|kal)\b")
 
 
 def language_in(text):
@@ -35,7 +40,8 @@ def language_in(text):
 
 def english_turn(text):
     """A whole sentence in English. Retailers mix in English words, so one such turn is not a preference."""
-    return not re.search(r'[^\x00-\x7f₹’]',text) and len(ENGLISH.findall(text.lower()))>=3
+    lower=text.lower()
+    return not re.search(r'[^\x00-\x7f₹’]',text) and not HINGLISH.search(lower) and len(ENGLISH.findall(lower))>=3
 
 
 def say(s,key,**values):
@@ -163,6 +169,11 @@ class Desk:
             db.execute('INSERT OR IGNORE INTO suppressed VALUES(?)',(s['retailer'],))
         return say(s,key)
 
+    def offer_callback(self,s):
+        """An ordinary refusal gets one optional callback offer. Opt-outs never reach here."""
+        s.update(phase='callback_offer',pending=[],offered=None,callback_offered=True)
+        return say(s,'offer_callback')
+
     def unsure(self,db,s):
         s['unclear']+=1
         if s['unclear']>=3:
@@ -182,12 +193,14 @@ class Desk:
         p=self.cat.products[sku]
         available=self.stock(db,s,sku)
         if available==0 or qty is not None and qty>available:
-            msg=say(s,'stock',available=available,name=label(p))
+            msg=say(s,'out' if not available else 'stock',available=available,name=label(p))
             if not available:
                 alt=next((k for k,v in self.cat.products.items() if k!=sku and v['Product_Name']==p['Product_Name'] and self.stock(db,s,k)>0),None)
                 if alt:
                     msg+=' '+say(s,'alternative',name=label(self.cat.products[alt]))
                     s.update(phase='alternative',pending=[alt])
+                else:
+                    msg+=' '+say(s,'need')
             return msg
         if qty is None or qty<int(p['MOQ_Units']):
             return say(s,'clarify')
@@ -213,15 +226,17 @@ class Desk:
         s.update(phase='closed',outcome='ordered',order=order,pending=[],offered=None)
         return say(s,'placed',order=oid)
 
-    def after_edit(self,db,s):
+    def after_edit(self,db,s,changed=True):
+        """Say the basket was updated only if it was: a repeated quantity is read back, not announced."""
         s.update(pending=[],offered=None,unclear=0)
+        added=say(s,'added')+' ' if changed else ''
         if not s['cross_seen']:
             offers=self.cat.offers(db,s['retailer'],s['cart'])
             if offers:
                 o=offers[0]
                 s.update(phase='cross',offered=o,cross_seen=True,pending=[o['sku']])
-                return say(s,'added')+' '+say(s,'trade' if o['trade_up'] else 'cross',qty=o['qty'],name=o['name'])
-        return say(s,'added')+' '+self.review(s)
+                return added+say(s,'trade' if o['trade_up'] else 'cross',qty=o['qty'],name=o['name'])
+        return added+self.review(s)
 
     def quote(self,db,s,sku):
         p=self.cat.products[sku]
@@ -240,10 +255,48 @@ class Desk:
         if phase=='cross' and s['offered']:
             o=s['offered']
             return say(s,'trade' if o['trade_up'] else 'cross',qty=o['qty'],name=o['name'])
+        if phase=='repeat' and pending:
+            return say(s,'same')
+        if phase=='callback_offer':
+            return say(s,'offer_callback')
         if s['cart']:
             return self.review(s)
         s.update(phase='shopping',pending=[],offered=None)
         return say(s,'need')
+
+    def history_offer(self,s,sku):
+        """Offer the outlet's last quantity of one SKU, naming both, for "same as last time"."""
+        h=self.cat.history[s['retailer']].get(sku)
+        if not h:
+            return None
+        last=int(h['Last_Order_Quantity_Units'])
+        return dict(sku=sku,name=label(self.cat.products[sku]),qty=last,last=last,days=int(h['Days_Since_Last_Order']),trade_up=False)
+
+    def same_as_last(self,db,s,raw):
+        """Read back what "the same as last time" would mean and ask, rather than add it."""
+        ids,_,named=ground(normalize(raw),self.cat.products)
+        if named and len(ids)==1:
+            sku=ids[0]
+        elif s['phase'] in ('suggestion','quantity','alternative','cross') and s['pending']:
+            sku=s['pending'][0]
+        else:
+            sku=None
+        offer=self.history_offer(s,sku) if sku else None
+        if offer:
+            s.update(phase='suggestion',offered=offer,pending=[sku])
+            return say(s,'history',**offer)
+        rows=self.cat.history[s['retailer']]
+        if not rows:
+            s.update(phase='shopping',offered=None,pending=[])
+            return say(s,'need')
+        days=min(int(h['Days_Since_Last_Order']) for h in rows.values())
+        latest=sorted(k for k,h in rows.items() if int(h['Days_Since_Last_Order'])==days)
+        if len(latest)==1:
+            offer=self.history_offer(s,latest[0])
+            s.update(phase='suggestion',offered=offer,pending=latest)
+            return say(s,'history',**offer)
+        s.update(phase='repeat',offered=None,pending=latest)
+        return say(s,'previous',days=days,items=self.last_order(s)[1])+' '+say(s,'same')
 
     def last_order(self,s):
         """The outlet's most recent order in purchase history: (days ago, 'product pack × qty, ...')."""
@@ -307,6 +360,8 @@ class Desk:
             # "Nothing more" with a draft basket means finish, not abandon.
             s.update(offered=None,pending=[])
             return self.review(s)
+        if intent=='decline' and not s.get('callback_offered'):
+            return self.offer_callback(s)
         if intent in ('stop','wrong','callback','complaint','human','insight','decline'):
             kind,key={'stop':('opt_out','stop'),'wrong':('wrong_contact','wrong'),'decline':('declined','bye')}.get(intent,(intent,intent))
             detail=raw
@@ -324,6 +379,18 @@ class Desk:
         yes,confirm_only=agreement(t)
         no=t in NO
         explicit_lang=any(contains(t,a) for a in LANG_NAMES)
+        if s['phase']=='callback_offer':
+            words=t.replace(',',' ').split()
+            refused=no or any(w in NO for w in words)
+            # "Haan theek hai" accepts; "achha ruko, parachute 500 ml 4 pack" is an order, not a yes.
+            opens_yes=bool(words) and (words[0] in YES or ' '.join(words[:2]) in YES)
+            ordering=re.search(r'\d',normalize(raw)) or set(re.findall('[a-z]+',normalize(raw)))&TERMS
+            if (yes or (opens_yes and not ordering)) and not refused:
+                return self.close(db,s,'callback','callback',raw+' | Accepted the offered callback; no time given.')
+            if refused:
+                return self.close(db,s,'declined','bye')
+            # Anything else ("ruko, ek parachute bhej do") carries on as an ordinary turn.
+            s['phase']='shopping' if s['verified'] else 'identity'
         if s['phase']=='identity':
             words=t.replace(',',' ').split()
             refused=any(w in NO for w in words)
@@ -331,7 +398,7 @@ class Desk:
             affirm=t in YES or bool(re.fullmatch(r"yes[, ]+(?:i am|this is|i'm|speaking|i have time|now is fine|go ahead|that.s right).*",t)) \
                 or (bool(words) and (words[0] in YES or ' '.join(words[:2]) in YES) and not refused)
             if no or (refused and not affirm):
-                return self.close(db,s,'declined','bye')
+                return self.offer_callback(s) if not s.get('callback_offered') else self.close(db,s,'declined','bye')
             if not affirm:
                 return say(s,'verify',shop=self.cat.retailers[s['retailer']]['Retailer_Name'])
             s.update(verified=True,phase='shopping',unclear=0)
@@ -358,6 +425,8 @@ class Desk:
         if explicit_lang and not any(contains(t,b) for b in ('parachute','saffola','order','livon','nihar','पैराशूट','सफोला')):
             # Switching language must not drop the question the retailer was answering.
             return say(s,'switched')+' '+self.resume(s)
+        if SAME.search(t) and not re.search(r'\d',normalize(raw)):
+            return self.same_as_last(db,s,raw)
         phase=s['phase']
         carried=s.pop('asking',None) if phase=='disambiguate' else None
         s.pop('asking',None)
@@ -375,10 +444,22 @@ class Desk:
                 err=self.validate(db,s,o['sku'],o['qty'])
                 if err:
                     return err
+                before=dict(s['cart'])
                 if o.get('trade_up'):
                     s['cart'].pop('P002',None)
                 s['cart'][o['sku']]=o['qty']
-                return self.after_edit(db,s)
+                return self.after_edit(db,s,s['cart']!=before)
+            if phase=='repeat' and s['pending'] and not confirm_only:
+                rows=self.cat.history[s['retailer']]
+                for sku in s['pending']:
+                    err=self.validate(db,s,sku,int(rows[sku]['Last_Order_Quantity_Units']))
+                    if err:
+                        return err
+                before=dict(s['cart'])
+                s['cart'].update({sku:int(rows[sku]['Last_Order_Quantity_Units']) for sku in s['pending']})
+                return self.after_edit(db,s,s['cart']!=before)
+            if phase=='quantity' and s['pending']:
+                return self.resume(s)  # "Haan" is not a number: ask the open quantity again.
             if phase=='alternative':
                 s['phase']='quantity'
                 sku=s['pending'][0]
@@ -387,6 +468,9 @@ class Desk:
         if no:
             if phase=='cross':
                 return self.review(s)
+            if phase=='shopping' and not s['cart'] and not s.get('callback_offered'):
+                # "What are you running low on?" - "Nothing": a refusal.
+                return self.offer_callback(s)
             s.update(phase='shopping',offered=None,pending=[])
             return say(s,'need')
         if re.search(r"\b(don't|do not|not yet|not now|cancel|hold on)\b|मत करो|मत करिए",t):
@@ -405,6 +489,7 @@ class Desk:
             s.update(phase='shopping',offered=None,pending=[])
             return say(s,'multi')
         staged={}
+        converted=[]
         for part in parts:
             ids,remainder,named=ground(part,self.cat.products,prior)
             if not ids and prior and PACK.search(part) and not set(re.findall('[a-z]+',part))&TERMS:
@@ -429,7 +514,7 @@ class Desk:
             ask=intent if intent in QUESTIONS else carried
             if len(ids)>1:
                 s.update(phase='disambiguate',pending=ids,offered=None)
-                given=quantity(remainder) if not PACK.search(remainder) else None
+                given=quantity(remainder) if not PACK.search(remainder) and not BOX.search(remainder) else None
                 if given:
                     s['carry_qty']=int(given)  # "Make it 15" -> "which pack?" -> "P009" means 15 of P009.
                 if ask:
@@ -454,7 +539,7 @@ class Desk:
                     del s['cart'][sku]
                     return say(s,'removed',name=label(p))+' '+self.review(s)
                 return self.review(s)
-            if re.search(r'\b(box(?:es)?|cartons?|cases?|crate[s]?)\b',part):
+            if BOX.search(part):
                 s.update(phase='quantity',pending=[sku],offered=None)
                 return say(s,'boxes')
             if not named:
@@ -469,13 +554,17 @@ class Desk:
             qty=quantity(remainder)
             if qty is None and phase=='disambiguate':
                 qty=carried_qty
-            volume = PACK.search(remainder)
-            if volume:
-                pack_size, unit=p['Pack_Size'].split()
-                if qty is None or unit!=volume[2] or qty%Decimal(pack_size):
+            asked = PACK.search(remainder)
+            if asked:
+                # "10 litre" of a 1-litre pack is 10 packs; a volume that does not divide evenly is asked again.
+                wanted=Decimal(asked[1])*(1000 if asked[2] in ('litre','kg') else 1)
+                size=Decimal(str(volume(p)))
+                same_family=(asked[2] in ('ml','litre'))==(p['Pack_Size'].split()[1] in ('ml','litre'))
+                if qty is None or not same_family or wanted%size:
                     qty=None
                 else:
-                    qty=int(qty/Decimal(pack_size))
+                    qty=int(wanted/size)
+                    converted.append(say(s,'converted',volume=f'{asked[1]} {asked[2]}',qty=qty,name=label(p)))
             if re.search(r'\b(more|extra|another)\b',remainder):
                 qty=None  # Ask for the desired total to avoid applying a delta twice.
             if len(parts)>1 and qty is None:
@@ -486,8 +575,11 @@ class Desk:
                 return say(s,'quantity',name=label(p))
             err=self.validate(db,s,sku,qty)
             if err:
-                return say(s,'quantity',name=label(p)) if qty is None and self.stock(db,s,sku)>0 and not re.search(r'\d',remainder) else err
+                if qty is None and self.stock(db,s,sku)>0 and not re.search(r'\d',remainder):
+                    return say(s,'quantity',name=label(p))
+                return ' '.join(converted+[err])  # "10 litre means 10 packs" before "only 6 available".
             staged[sku]=qty
             prior=[k for k,v in self.cat.products.items() if v['Product_Name']==p['Product_Name']]
+        before=dict(s['cart'])
         s['cart'].update(staged)
-        return self.after_edit(db,s)
+        return ' '.join(converted+[self.after_edit(db,s,s['cart']!=before)])
