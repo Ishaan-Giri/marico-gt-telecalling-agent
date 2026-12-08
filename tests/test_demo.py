@@ -69,6 +69,19 @@ class DemoReplays(RetailerCall):
         self.basket({})
 
 
+class TradeUp(RetailerCall):
+    def setUp(self):
+        super().setUp()
+        self.call = self.desk.start('R011')  # Tagged for a Parachute 200 ml to 500 ml trade-up.
+
+    def test_trade_up_keeps_at_least_the_ordered_volume(self):
+        self.turn('yes')
+        self.turn('Parachute coconut oil 200 ml, 10 packs')
+        self.assertTrue(self.call['offered']['trade_up'])
+        self.turn('yes')
+        self.assertEqual(self.call['cart'], {'P001': 4}, '10 x 200 ml is 2 litres, so 4 x 500 ml')
+
+
 class OrderControls(RetailerCall):
     def test_suppressed_and_outside_window(self):
         for rid, clock in [('R001', None), ('R002', '16:59'), ('R002', '19:00')]:

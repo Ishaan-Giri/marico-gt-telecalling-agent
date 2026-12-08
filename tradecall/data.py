@@ -94,12 +94,22 @@ class Catalog:
             value = relevance(sku)
             if value:
                 entry = next((x for x in ranked if x['sku']==sku), dict(sku=sku,name=label(self.products[sku]),qty=int(self.products[sku]['MOQ_Units'])))
+                if value == 4:
+                    # A trade-up replaces the 200 ml line, so offer at least the same volume in 500 ml packs.
+                    litres = cart['P002'] * size_ml(self.products['P002'])
+                    entry = {**entry, 'qty': min(stocks['P001'], math.ceil(litres / size_ml(self.products['P001'])))}
                 return [{**entry, 'basis': 'history' if sku in self.history[rid] else 'preference', 'trade_up':value==4}]
         return []
 
 
 def label(product):
     return product['Product_Name'] + ' ' + product['Pack_Size']
+
+
+def size_ml(product):
+    """Pack size in ml or g (litres and kg converted)."""
+    amount, unit = product['Pack_Size'].split()
+    return float(amount) * (1000 if unit in ('litre', 'kg') else 1)
 
 
 def connect(path):
