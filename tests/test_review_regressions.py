@@ -754,3 +754,31 @@ class PlannerCannotOverrideNamedProduct(RetailerCall):
         self.assertEqual(self.turn('Okay, let me check with my partner first'), HI['held'])
         self.assertEqual(asked, [])
         self.assertIsNone(self.call['outcome'])
+
+
+class SpokenReadBack(RetailerCall):
+    """User, 9 December: "500 ml × 20" was spoken as "500 ml times 20", run into its price.
+    Each line is now a sentence of its own in the call's language."""
+
+    def test_read_back_says_packs_not_times_and_pauses_between_lines(self):
+        self.identify()
+        self.turn('Parachute 500 ml 20 packs')
+        self.turn('Livon 50 ml 7 packs')
+        reply = self.turn('bas itna hi')
+        self.assertNotIn('×', reply)
+        self.assertIn('Parachute Coconut Oil 500 ml के 20 पैक, कीमत ₹3,520। Livon Serum 50 ml के 7 पैक, कीमत ₹588।', reply)
+
+    def test_one_line_states_its_price_once_as_the_total(self):
+        self.identify()
+        self.turn('Parachute 500 ml 6 packs')
+        reply = self.turn('no')
+        self.assertIn('आपका ऑर्डर है Parachute Coconut Oil 500 ml के 6 पैक। वितरक के भाव पर कुल ₹1,056 हैं।', reply)
+
+    def test_english_and_the_last_order_on_record(self):
+        self.call = self.desk.start('R003')
+        self.identify()
+        self.turn('in English please')
+        self.turn('Parachute 500 ml 6 packs')
+        reply = self.turn('I have a complaint, the last delivery was damaged')
+        self.assertNotIn('×', reply)
+        self.assertRegex(reply, r'\d+ packs? of ')

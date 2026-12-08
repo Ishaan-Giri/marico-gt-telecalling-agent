@@ -58,6 +58,14 @@ def say(s,key,**values):
     return re.sub(r'(?<![\d.,])1 packs\b','1 pack',text) if s['language']=='English' else text
 
 
+def speak_lines(s,items,priced=True):
+    """Order lines as speech: "Parachute Coconut Oil 500 ml के 20 पैक, कीमत ₹2,960", never "500 ml × 20".
+    Each line is its own sentence so text-to-speech pauses between a line, its price and the next line."""
+    stop='। ' if s['language'] in ('Hindi','Bengali','Odia','Assamese') else '. '
+    key='line' if priced else 'packs'
+    return stop.join(say(s,key,name=name,qty=qty,value=value) for name,qty,value in items)
+
+
 UNITS=r'(?:\s+(?:packs?|pieces?|units?|bottles?|packets?|pcs|पैक|पीस|बोतल|पैकेट))?'
 # A number the retailer turns down without giving another: English puts the negation first, Hindi after.
 REJECTED=re.compile(rf"(?:not|nahi|nahin|no|नहीं|नही|(?:i )?(?:don't|do not|dont) want)\s+(\d+){UNITS}(?:\s+(?:chahiye|चाहिए))?"
@@ -297,7 +305,8 @@ class Desk:
             return say(s,'empty')
         s.update(phase='review',pending=[],offered=None,confirmable=True)
         lines=self.lines(s)
-        items=', '.join(f"{x['product']} {x['pack']} × {x['quantity']} (₹{amount(x['line_value_inr'])})" for x in lines)
+        # One line: its price is the total, said once. Several lines: each with its own price.
+        items=speak_lines(s,[(f"{x['product']} {x['pack']}",x['quantity'],amount(x['line_value_inr'])) for x in lines],priced=len(lines)>1)
         return say(s,'summary',lines=items,total=amount(sum(x['line_value_inr'] for x in lines)))
 
     def validate(self,db,s,sku,qty):
@@ -407,16 +416,16 @@ class Desk:
             s.update(phase='suggestion',offered=offer,pending=latest)
             return say(s,'history',**offer)
         s.update(phase='repeat',offered=None,pending=latest)
-        return say(s,'previous',days=days,items=self.last_order(s)[1])+' '+say(s,'same')
+        return say(s,'previous',days=days,items=speak_lines(s,[(n,q,None) for n,q in self.last_order(s)[1]],priced=False))+' '+say(s,'same')
 
     def last_order(self,s):
-        """The outlet's most recent order in purchase history: (days ago, 'product pack × qty, ...')."""
+        """The outlet's most recent order in purchase history: (days ago, [(product pack, qty), ...])."""
         rows=self.cat.history[s['retailer']]
         if not rows:
             return None
         days=min(int(h['Days_Since_Last_Order']) for h in rows.values())
-        items=', '.join(f"{label(self.cat.products[k])} × {h['Last_Order_Quantity_Units']}"
-                        for k,h in sorted(rows.items()) if int(h['Days_Since_Last_Order'])==days)
+        items=[(label(self.cat.products[k]),int(h['Last_Order_Quantity_Units']))
+               for k,h in sorted(rows.items()) if int(h['Days_Since_Last_Order'])==days]
         return days,items
 
     def answer_questions(self,db,s,raw,confidence):
@@ -580,11 +589,11 @@ class Desk:
         if intent=='complaint' and s['verified']:
             # Log it for a person, then carry on with the order the retailer was placing.
             last=self.last_order(s)
-            detail=raw+(' | Last order on record: '+last[1]+f' ({last[0]} days ago)' if last else '')
+            detail=raw+(' | Last order on record: '+', '.join(f'{n} × {q}' for n,q in last[1])+f' ({last[0]} days ago)' if last else '')
             db.execute('INSERT INTO tasks(call_id,kind,note,created) VALUES(?,?,?,?)',(s['id'],'complaint',detail,now()))
             reply=say(s,'complaint')
             if last:
-                reply+=' '+say(s,'previous',days=last[0],items=last[1])
+                reply+=' '+say(s,'previous',days=last[0],items=speak_lines(s,[(n,q,None) for n,q in last[1]],priced=False))
             return reply+' '+self.resume(s)
         if intent=='decline' and s['cart']:
             # "Nothing more" with a draft basket means finish, not abandon.

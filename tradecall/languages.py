@@ -1,7 +1,7 @@
 """Spoken prompts. Catalog names and pack sizes retain their workbook identity."""
 LOCALES = dict(English='en-IN', Hindi='hi-IN', Tamil='ta-IN', Gujarati='gu-IN', Marathi='mr-IN',
                Telugu='te-IN', Kannada='kn-IN', Malayalam='ml-IN', Bengali='bn-IN', Odia='or-IN', Assamese='as-IN')
-KEYS = """greet verify need history quantity added summary placed ambiguous clarify boxes stock alternative price cross trade discount callback complaint human bye stop wrong repeat empty insight options removed switched multi previous intro out offer_callback same converted cancelled held""".split()
+KEYS = """greet verify need history quantity added summary placed ambiguous clarify boxes stock alternative price cross trade discount callback complaint human bye stop wrong repeat empty insight options removed switched multi previous intro out offer_callback same converted cancelled held line packs""".split()
 TEXT = {}
 def language(name, text):
     lines = text.strip().splitlines()
@@ -47,6 +47,8 @@ Shall I add the same quantities?
 {volume} means {qty} packs of {name}.
 I’ve cancelled the order. Nothing will be placed.
 Sure, I haven’t placed the order yet. I can wait while you check, or call you back at a time you choose.
+{qty} packs of {name} for ₹{value}
+{qty} packs of {name}
 """)
 language('Hindi', """
 नमस्ते, मैं मारिको की एआई बिक्री सहायक हूँ। क्या मेरी बात {shop} से हो रही है और आपके पास दो मिनट हैं?
@@ -87,6 +89,8 @@ language('Hindi', """
 {volume} यानी {name} के {qty} पैक।
 मैंने ऑर्डर रद्द कर दिया है। कुछ भी नहीं भेजा जाएगा।
 ज़रूर, मैंने ऑर्डर अभी पक्का नहीं किया है। आप पूछ लीजिए, मैं लाइन पर हूँ, या बताइए कब दोबारा कॉल करूँ।
+{name} के {qty} पैक, कीमत ₹{value}
+{name} के {qty} पैक
 """)
 language('Tamil', """
 வணக்கம். நான் மாரிகோவின் தானியங்கி விற்பனை உதவியாளர். இது {shop} தானா? இப்போது பேசலாமா?
@@ -127,6 +131,8 @@ language('Tamil', """
 {volume} என்றால் {name} {qty} பேக்.
 ஆர்டரை ரத்து செய்துவிட்டேன். எதுவும் அனுப்பப்படாது.
 சரி, ஆர்டரை இன்னும் உறுதி செய்யவில்லை. நீங்கள் கேட்டுவிட்டுச் சொல்லுங்கள், நான் காத்திருக்கிறேன், அல்லது எப்போது மீண்டும் அழைக்கட்டும் என்று சொல்லுங்கள்.
+{name}, {qty} பேக், விலை ₹{value}
+{name}, {qty} பேக்
 """)
 language('Marathi', """
 नमस्कार, मी मारिकोची स्वयंचलित विक्री सहाय्यक आहे. हे {shop} आहे का? आता बोलायला वेळ आहे का?
@@ -167,6 +173,8 @@ language('Marathi', """
 {volume} म्हणजे {name} चे {qty} पॅक.
 मी ऑर्डर रद्द केली आहे. काहीही पाठवले जाणार नाही.
 नक्की, मी ऑर्डर अजून पक्की केलेली नाही. तुम्ही विचारून घ्या, मी थांबते, किंवा पुन्हा कधी फोन करू ते सांगा.
+{name} चे {qty} पॅक, किंमत ₹{value}
+{name} चे {qty} पॅक
 """)
 language('Gujarati', """
 નમસ્તે, હું મારિકોની સ્વચાલિત વેચાણ સહાયક છું. શું આ {shop} છે અને અત્યારે વાત થઈ શકે?
@@ -207,6 +215,8 @@ language('Gujarati', """
 {volume} એટલે {name} ના {qty} પેક.
 મેં ઓર્ડર રદ કર્યો છે. કંઈ મોકલવામાં નહીં આવે.
 ચોક્કસ, મેં ઓર્ડર હજી પાકો કર્યો નથી. તમે પૂછી લો, હું રાહ જોઉં છું, અથવા ફરી ક્યારે ફોન કરું તે કહો.
+{name} ના {qty} પેક, કિંમત ₹{value}
+{name} ના {qty} પેક
 """)
 language('Telugu', """
 నమస్కారం, నేను మారికో ఆటోమేటెడ్ సేల్స్ సహాయకురాలిని. ఇది {shop} కదా? ఇప్పుడు మాట్లాడవచ్చా?
@@ -247,6 +257,8 @@ language('Telugu', """
 {volume} అంటే {name} {qty} ప్యాకులు.
 ఆర్డర్ రద్దు చేశాను. ఏదీ పంపబడదు.
 సరే, ఆర్డర్ ఇంకా ఖరారు చేయలేదు. మీరు అడిగి చెప్పండి, నేను వేచి ఉంటాను, లేదా మళ్లీ ఎప్పుడు కాల్ చేయాలో చెప్పండి.
+{name}, {qty} ప్యాకులు, ధర ₹{value}
+{name}, {qty} ప్యాకులు
 """)
 language('Kannada', """
 ನಮಸ್ಕಾರ, ನಾನು ಮಾರಿಕೋದ ಸ್ವಯಂಚಾಲಿತ ಮಾರಾಟ ಸಹಾಯಕಿ. ಇದು {shop} ಅಲ್ಲವೇ? ಈಗ ಮಾತನಾಡಬಹುದೇ?
@@ -287,6 +299,8 @@ language('Kannada', """
 {volume} ಅಂದರೆ {name} {qty} ಪ್ಯಾಕ್.
 ಆರ್ಡರ್ ರದ್ದು ಮಾಡಿದ್ದೇನೆ. ಏನೂ ಕಳುಹಿಸಲಾಗುವುದಿಲ್ಲ.
 ಸರಿ, ಆರ್ಡರ್ ಇನ್ನೂ ಖಚಿತಪಡಿಸಿಲ್ಲ. ನೀವು ಕೇಳಿ ತಿಳಿಸಿ, ನಾನು ಕಾಯುತ್ತೇನೆ, ಅಥವಾ ಮತ್ತೆ ಯಾವಾಗ ಕರೆ ಮಾಡಲಿ ಎಂದು ಹೇಳಿ.
+{name}, {qty} ಪ್ಯಾಕ್, ಬೆಲೆ ₹{value}
+{name}, {qty} ಪ್ಯಾಕ್
 """)
 language('Malayalam', """
 നമസ്കാരം, ഞാൻ മാരിക്കോയുടെ ഓട്ടോമാറ്റിക് വിൽപ്പന സഹായി. ഇത് {shop} ആണോ? ഇപ്പോൾ സംസാരിക്കാമോ?
@@ -327,6 +341,8 @@ language('Malayalam', """
 {volume} എന്നാൽ {name} {qty} പാക്ക്.
 ഓർഡർ റദ്ദാക്കി. ഒന്നും അയയ്ക്കില്ല.
 ശരി, ഓർഡർ ഇതുവരെ ഉറപ്പിച്ചിട്ടില്ല. നിങ്ങൾ ചോദിച്ചിട്ട് പറയൂ, ഞാൻ കാത്തിരിക്കാം, അല്ലെങ്കിൽ വീണ്ടും എപ്പോൾ വിളിക്കണമെന്ന് പറയൂ.
+{name}, {qty} പാക്ക്, വില ₹{value}
+{name}, {qty} പാക്ക്
 """)
 language('Bengali', """
 নমস্কার, আমি মারিকোর স্বয়ংক্রিয় বিক্রয় সহকারী। এটি কি {shop}? এখন কথা বলা যাবে?
@@ -367,6 +383,8 @@ language('Bengali', """
 {volume} মানে {name} {qty} প্যাক।
 অর্ডার বাতিল করেছি। কিছুই পাঠানো হবে না।
 অবশ্যই, অর্ডারটি এখনও নিশ্চিত করিনি। আপনি জিজ্ঞেস করে জানান, আমি অপেক্ষা করছি, অথবা কখন আবার ফোন করব বলুন।
+{name} এর {qty} প্যাক, দাম ₹{value}
+{name} এর {qty} প্যাক
 """)
 language('Odia', """
 ନମସ୍କାର, ମୁଁ ମାରିକୋର ସ୍ୱୟଂଚାଳିତ ବିକ୍ରୟ ସହାୟକ। ଏହା {shop} କି? ଏବେ କଥା ହେବାକୁ ସମୟ ଅଛି କି?
@@ -407,6 +425,8 @@ language('Odia', """
 {volume} ଅର୍ଥାତ୍ {name} {qty} ପ୍ୟାକ।
 ଅର୍ଡର ବାତିଲ କରିଦେଇଛି। କିଛି ପଠାଯିବ ନାହିଁ।
 ନିଶ୍ଚୟ, ଅର୍ଡର ଏପର୍ଯ୍ୟନ୍ତ ନିଶ୍ଚିତ କରିନାହିଁ। ଆପଣ ପଚାରି କହନ୍ତୁ, ମୁଁ ଅପେକ୍ଷା କରୁଛି, କିମ୍ବା ପୁଣି କେବେ ଫୋନ କରିବି କହନ୍ତୁ।
+{name} ର {qty} ପ୍ୟାକ, ଦାମ ₹{value}
+{name} ର {qty} ପ୍ୟାକ
 """)
 language('Assamese', """
 নমস্কাৰ, মই মাৰিকোৰ স্বয়ংক্ৰিয় বিক্ৰী সহায়ক। এইখন {shop} নে? এতিয়া কথা পাতিব পাৰিবনে?
@@ -447,4 +467,6 @@ language('Assamese', """
 {volume} মানে {name} {qty} টা পেক।
 অৰ্ডাৰ বাতিল কৰিলোঁ। একো পঠিওৱা নহ'ব।
 নিশ্চয়, অৰ্ডাৰটো এতিয়াও নিশ্চিত কৰা নাই। আপুনি সুধি জনাওক, মই অপেক্ষা কৰিছোঁ, নাইবা পুনৰ কেতিয়া ফোন কৰিম কওক।
+{name} ৰ {qty} পেক, দাম ₹{value}
+{name} ৰ {qty} পেক
 """)
