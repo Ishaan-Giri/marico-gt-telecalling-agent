@@ -39,6 +39,8 @@ The console then defaults to **Sarvam voice**:
 - **Failures.** If Sarvam fails (bad key, no credit, no network), the console says why and typing still works.
 - **Overrides.** `SARVAM_SPEAKER`, `SARVAM_PACE`, `SARVAM_TTS_MODEL`, `SARVAM_STT_MODEL`, `SARVAM_STT_MODE`, and `SARVAM_STT_LANGUAGE`. By default the language is auto-detected; set it to `call` to force the call's language.
 
+**Language model (optional, uses the same Sarvam key).** When the rules cannot make sense of a turn, the server asks Sarvam's `sarvam-105b` (reasoning off, about 0.4 s) what the retailer meant. The model names one structured action, and the rules check it as if the retailer had said it in plain words. It cannot change prices or stock, and it cannot place an order: a confirmation it reads gets a fresh read-back. Start with `--no-model` for rules only. The server prints `Language model: on` or `off`. On a held-out set of 12 retailer conversations written by someone else and never read during development, rules alone end 2 of 12 cases in exactly the expected state (orders, lines, total and follow-up tasks); rules plus the model end 4 of 12. Follow-up tasks are right in 12 of 12 instead of 9. Neither places a wrong order. Model calls took 0.36 s on average (0.48 s at most). To re-score: `python3 tools/evaluate_holdout.py` (prints counts only, never the conversations).
+
 **Voice notes.** Chrome's speech recognition needs an internet connection. Typing always works. If Chrome has no voice for a language, the server's eSpeak NG voice is used where it is installed. The optional offline English recogniser needs `pip install --target .runtime/voice -r requirements-voice.txt`.
 
 ## Test it
@@ -47,7 +49,7 @@ The console then defaults to **Sarvam voice**:
 python -B -m unittest discover -s tests -v
 ```
 
-140 tests run in about 13 seconds against a fresh copy of the workbook. No microphone, network or API key is needed. They cover:
+147 tests run in about 13 seconds against a fresh copy of the workbook. No microphone, network or API key is needed. They cover:
 
 - **The workbook's 19 call scenarios** (CS01–CS19).
 - **Ten interruption cases in English, Devanagari Hindi and Hinglish.** The retailer interrupts, corrects, declines or asks a side question, and the basket and the open question must survive (I1–I10).

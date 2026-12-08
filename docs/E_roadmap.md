@@ -10,7 +10,7 @@ The principle stays the same at every stage. Understanding the retailer can beco
 |---|---|
 | End-to-end call in the browser: verification, recommendation, order capture, read-back, confirmation, distributor JSON | Real phone calls (the calls are simulated) |
 | 11 languages, with romanised Hindi (Hinglish) and code-mixing | Accuracy of speech recognition in shops, which hasn't been measured |
-| 116 automated conversation tests, including all 19 workbook scenarios, 10 interruption cases in three language varieties and 48 wordings from internal and independent reviews | How the agent handles wordings nobody has tried yet (no held-out test set) |
+| 123 automated conversation tests, including all 19 workbook scenarios, 10 interruption cases in three language varieties and 48 wordings from internal and independent reviews. A language-model fallback for unparsed turns, scored on 12 held-out conversations: 4 of 12 fully correct against 2 for rules alone, no wrong orders | Most held-out calls still do not end in the expected order; a larger held-out set is needed to see why without overfitting to these 12 |
 | Optional Sarvam speech-to-text and voices, hands-free turn-taking, with automatic fallback to the free path (tested against a stand-in API) | Sarvam accuracy and delay measured on real shop audio |
 | Stock, duplicate-order and confirmation safeguards | Live stock and prices from a distributor system |
 | Follow-up tasks for callbacks, complaints, discount requests and handoffs | Scheduling callbacks at the time the retailer asked for |
@@ -51,7 +51,7 @@ The principle stays the same at every stage. Understanding the retailer can beco
 |---|---|---|
 | Telephony | Simulated in the browser | Indian CPaaS provider with outbound calling. Number masking. Window-aware dialler that paces calls by distributor and time slot. Second provider for failover. |
 | Speech | Chrome's built-in speech services | Streaming speech-to-text and text-to-speech for Indian languages, evaluated on recorded shop audio in stage 1. Barge-in, so the retailer can interrupt the agent mid-sentence. |
-| Understanding | Rules plus similarity matching | Keep the rules for common patterns. Add a language model only for turns the rules can't parse, and only if the held-out evaluation shows it helps. The model returns a structured request (product, pack, quantity, intent); the application validates it before anything changes. |
+| Understanding | Rules plus similarity matching, with a sarvam-105b fallback for turns the rules can't parse (on when a Sarvam key is set; `--no-model` turns it off) | Keep the rules for common patterns and the model only for turns the rules can't parse, as now. Grow the held-out set and re-measure on every release. The model returns a structured request (product, pack, quantity, intent); the application validates it before anything changes. |
 | Recommendation | History-based score and one cross-sell rule | Learn reorder quantities and cross-sell acceptance from pilot outcomes. Add schemes and promotions with Sales approval. |
 | Data | Workbook snapshot | Retailer master and purchase history from the sales data warehouse (daily). Stock and prices from the DMS (live, or every 15 minutes at least). |
 | Orders | JSON record with download | API push to the DMS with acknowledgement, retry and reconciliation. Distributor rejections flow back into a follow-up task. |
@@ -88,7 +88,7 @@ These are planning assumptions per connected minute, to be replaced by vendor qu
 ## Next steps carried over from the prototype
 
 1. **Held-out evaluation set.** Collect 200 or more conversations written by people who haven't seen the rules, spread across languages and the six surprise scenarios. Label each turn with intent, SKU, pack, quantity and the expected basket change. Report completed orders, lost requests and unintended basket changes. Re-run on every release.
-2. **Model evaluation against that set.** Compare the current rules with rules plus a free or open model, run locally (for example a small open-weights model with Whisper for speech) or on a free tier. Measure accuracy and the delay from the retailer finishing a sentence to the agent starting to reply. Adopt a model only if it reduces failures without breaking the order safeguards. On the 13 GiB development laptop, memory is the main limit, so production would host the model on a server.
+2. **Model evaluation against that set.** Done once for the prototype: On a held-out set of 12 retailer conversations written by someone else and never read during development, rules alone end 2 of 12 cases in exactly the expected state (orders, lines, total and follow-up tasks); rules plus the model end 4 of 12. Follow-up tasks are right in 12 of 12 instead of 9. Neither places a wrong order. Model calls took 0.36 s on average (0.48 s at most). Next: re-run on the larger set, try a self-hosted open model against the hosted one, and measure end-to-end delay on real calls.
 3. **Live microphone rehearsal.** Record shop-noise calls in Hindi and English, and log transcript errors separately from interpretation errors.
 4. **Small conversation items:**
    - Turn callback wording ("kal shaam", "next Monday") into a scheduled slot.

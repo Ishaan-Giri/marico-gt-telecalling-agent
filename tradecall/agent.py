@@ -1,4 +1,5 @@
 """Transactional call orchestration. Only the review phase can create an order."""
+import copy
 import json
 import re
 import uuid
@@ -7,6 +8,12 @@ from decimal import Decimal
 from .data import connect, label, now, pack_json
 from .languages import LOCALES, TEXT
 from .nlu import PACK, CONFIRM, INDEX, NO, NO_CALL, SAME, TERMS, WHEN, YES, asks_callback, clean, contains, ground, normalize, quantity, volume
+
+
+class Consult(Exception):
+    """Raised inside the turn's transaction so the model is asked after the lock is released."""
+    def __init__(self, context):
+        self.context = context
 
 
 class Problem(Exception):
@@ -81,9 +88,11 @@ def note(s,who,message):
 
 
 class Desk:
-    def __init__(self, path, catalog):
+    def __init__(self, path, catalog, model=None):
         self.path = path
         self.cat = catalog
+        # Optional: (catalog, context) -> action dict or None. Off in tests and without a key.
+        self.model = model
 
     def blocked(self, db, rid):
         return self.cat.retailers[rid]['Do_Not_Call_Flag']=='Yes' or bool(db.execute('SELECT 1 FROM suppressed WHERE retailer=?',(rid,)).fetchone())
@@ -150,6 +159,17 @@ class Desk:
             raise Problem('A turn token and integer version are required.')
         if confidence is not None and (type(confidence) not in (float,int) or not 0<=confidence<=1):
             raise Problem('Invalid recognition confidence.')
+        try:
+            return self.attempt(cid,text,version,token,confidence,None)
+        except Consult as ask:
+            # The rules could not place the turn. Ask the model with no database lock held, then
+            # replay the turn with its reading. Any failure replays the rules' own reply.
+            from .model import canonical
+            action=self.model(self.cat,ask.context)
+            phrase=canonical(self.cat,action) if action else None
+            return self.attempt(cid,text,version,token,confidence,phrase or '')
+
+    def attempt(self,cid,text,version,token,confidence,phrase):
         with connect(self.path) as db:
             db.execute('BEGIN IMMEDIATE')
             s=self.state(db,cid)
@@ -159,7 +179,19 @@ class Desk:
             if s['version']!=version or s['outcome']:
                 raise Problem('Call has changed. Refresh the call before replying.',409)
             note(s,'retailer',text.strip())
-            reply=self.respond(db,s,text.strip(),confidence)
+            if phrase:
+                last=db.execute('SELECT COALESCE(MAX(id),0) FROM tasks').fetchone()[0]
+                s['via_model']=phrase
+                reply=self.respond(db,s,phrase,None,heard=text.strip())
+                s.pop('via_model',None)
+                s.pop('gave_up',None)
+                # Follow-up tasks keep the retailer's own words, with the model's reading after them.
+                db.execute("UPDATE tasks SET note=?||' | understood as: '||note WHERE call_id=? AND id>?",(text.strip(),cid,last))
+            else:
+                before=copy.deepcopy(s) if self.model else None
+                reply=self.respond(db,s,text.strip(),confidence)
+                if s.pop('gave_up',False) and self.model and phrase is None and (confidence is None or confidence>=0.65):
+                    raise Consult(self.context(before,text.strip()))
             note(s,'agent',reply)
             s['version']+=1
             result=self.view(db,s)
@@ -337,17 +369,30 @@ class Desk:
         # Answer first, then let the order part end the turn with its own question.
         return ' '.join(answers+[self.respond(db,s,' '.join(rest),confidence,nested=True)])
 
-    def respond(self,db,s,raw,confidence,nested=False):
+    def context(self,s,text):
+        """What the model sees: the last few lines, the basket and what the agent is waiting for."""
+        lines=[f"{'Agent' if x['speaker']=='agent' else 'Retailer'}: {x['text']}" for x in s['transcript'][-5:-1]]
+        lines.append(f'Retailer (this turn): {text}')
+        basket=', '.join(f'{k} {label(self.cat.products[k])} x {q}' for k,q in s['cart'].items()) or 'empty'
+        waiting={'identity':'whether this is the shop and they can talk','suggestion':'yes/no to the suggested product',
+                 'cross':'yes/no to the suggested extra product','quantity':'how many packs','disambiguate':'which pack size',
+                 'review':'confirmation of the order read back','callback_offer':'yes/no or a time for a callback',
+                 'alternative':'yes/no to the in-stock alternative','repeat':'yes/no to repeating the last order'}.get(s['phase'],'what they need')
+        pending=', '.join(f'{k} {label(self.cat.products[k])}' for k in s['pending'])
+        return '\n'.join(lines+[f'Basket: {basket}',f'Agent is waiting for: {waiting}'+(f' (about {pending})' if pending else '')])
+
+    def respond(self,db,s,raw,confidence,nested=False,heard=None):
         t=clean(raw)
         # Treat uncertain speech as untrusted, even if its transcript sounds affirmative.
         if confidence is not None and confidence<0.65:
             return self.unsure(db,s)
         if not nested:
-            lang=language_in(t)
+            spoken=heard or raw
+            lang=language_in(t) or (language_in(clean(heard)) if heard else None)
             if lang:
                 s['language']=lang
                 s['english_turns']=0
-            elif english_turn(raw):
+            elif english_turn(spoken):
                 # Two English sentences in a row is a preference; one is ordinary code-mixing.
                 s['english_turns']=s.get('english_turns',0)+1
                 if s['english_turns']>=2:
@@ -444,6 +489,7 @@ class Desk:
             if no or (refused and not affirm):
                 return self.offer_callback(s) if not s.get('callback_offered') else self.close(db,s,'declined','bye')
             if not affirm:
+                s['gave_up']=True  # the rules could not place this turn: the model may be consulted
                 return say(s,'verify',shop=self.cat.retailers[s['retailer']]['Retailer_Name'])
             s.update(verified=True,phase='shopping',unclear=0)
             offers=self.cat.offers(db,s['retailer'])
@@ -491,7 +537,8 @@ class Desk:
             s['unclear']=0
             if phase=='review':
                 # A yes binds only to a read-back nothing has cast doubt on since.
-                return self.commit(db,s) if s.get('confirmable',True) else self.review(s)
+                # The model's reading of a yes never places an order: it earns a fresh read-back.
+                return self.commit(db,s) if s.get('confirmable',True) and not s.get('via_model') else self.review(s)
             if phase in ('suggestion','cross') and s['offered'] and confirm_only:
                 s.update(offered=None,pending=[])
                 return self.review(s)
@@ -543,6 +590,7 @@ class Desk:
             prior=list(s['cart'])
         if len(parts)>1 and (intent or any(not re.search(r'\d',p) for p in parts)):
             s.update(phase='shopping',offered=None,pending=[])
+            s['gave_up']=True  # the rules could not place this turn: the model may be consulted
             return say(s,'multi')
         staged={}
         converted=[]
@@ -563,7 +611,9 @@ class Desk:
             if not ids:
                 if named or re.search(r'\bp\s*\d+\b',part):
                     s.update(phase='shopping',pending=[],offered=None)
+                    s['gave_up']=True  # the rules could not place this turn: the model may be consulted
                     return say(s,'multi')
+                s['gave_up']=True  # the rules could not place this turn: the model may be consulted
                 return self.unsure(db,s)
             if intent=='packs':
                 return say(s,'options',items=', '.join(label(self.cat.products[k]) for k in ids if self.stock(db,s,k)>0) or '0')
@@ -603,6 +653,7 @@ class Desk:
                 allowable = set('yes okay ok please send give me i we want need take make change it that the to actually from instead revised revise quantity only just of units unit pieces piece packs pack packet packets bottles bottle sachets more add another kar do de dijiye dena bhej bhejo bhejna bhejdo kardo dedo karo oil tel ke ka ki wala wale wali chahiye bhi sirf haan ji small big large chhota chhoti bada badi'.split())
                 leftovers = set(re.findall('[a-z]+',remainder)) - allowable
                 if leftovers or (not re.search(r'\d',remainder) and phase not in ('disambiguate','quantity')):
+                    s['gave_up']=True  # the rules could not place this turn: the model may be consulted
                     return self.unsure(db,s)
             correction = re.search(r'\bfrom\s+\d+\s+to\s+(\d+)\b',remainder)
             if correction:
@@ -625,6 +676,7 @@ class Desk:
                 qty=None  # Ask for the desired total to avoid applying a delta twice.
             if len(parts)>1 and qty is None:
                 s.update(phase='shopping',pending=[],offered=None)
+                s['gave_up']=True  # the rules could not place this turn: the model may be consulted
                 return say(s,'multi')
             s.update(phase='quantity',pending=[sku],offered=None)
             if re.search(r"\b(i have|we have|on hand|left in my|remaining at|in my shop|stock is|running low)\b|स्टॉक कम",t):

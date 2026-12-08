@@ -441,3 +441,68 @@ class RefusalsAndCompoundTurns(RetailerCall):
                 self.turn(words)
                 self.readback({'P001': 6})
                 self.placed_on('Yes')
+
+
+class ModelFallback(RetailerCall):
+    """The optional language model, replaced by a stand-in: it is asked only when the rules give up,
+    its reading is validated by the rules, and it can never place an order."""
+
+    def use(self, action):
+        self.asked = []
+
+        def stand_in(catalog, context):
+            self.asked.append(context)
+            return action
+        self.desk.model = stand_in
+
+    def test_not_asked_when_the_rules_understand(self):
+        self.use(None)
+        self.identify()
+        self.turn('Parachute 500 ml 6 packs')
+        self.assertEqual(self.asked, [])
+
+    def test_an_unparsed_order_is_validated_by_the_rules(self):
+        self.identify()
+        self.use({'action': 'order', 'items': [{'sku': 'P001', 'qty': 10, 'boxes': False}]})
+        self.turn('bhaiya woh nariyal tel wala 500 ka 10 bhej dena')
+        self.assertEqual(len(self.asked), 1)
+        self.assertIn('nariyal tel', self.asked[0])
+        self.basket({'P001': 10})
+
+    def test_the_model_cannot_exceed_stock(self):
+        self.identify()
+        self.use({'action': 'order', 'items': [{'sku': 'P001', 'qty': 100000, 'boxes': False}]})
+        self.turn('bhaiya woh nariyal tel wala bahut saara bhej dena')
+        self.basket({})
+
+    def test_a_yes_read_by_the_model_never_places_the_order(self):
+        self.identify()
+        self.turn('Parachute 500 ml 6 packs')
+        self.turn('no')
+        self.use({'action': 'confirm', 'items': []})
+        self.turn('haan sahi hai, laga do order')
+        self.readback({'P001': 6})                 # a fresh read-back, not an order
+        self.desk.model = None
+        self.turn('Yes', final=True)
+        self.assertEqual(self.call['outcome'], 'ordered')
+
+    def test_follow_up_keeps_the_retailers_words(self):
+        self.identify()
+        self.use({'action': 'callback', 'items': [], 'when': 'shaam'})
+        self.turn('abhi dukaan pe bheed hai, shaam ko karna', final=True)
+        self.assertEqual(self.call['outcome'], 'callback')
+        (kind, note), = self.tasks()
+        self.assertTrue(note.startswith('abhi dukaan pe bheed hai, shaam ko karna | understood as: '), note)
+
+    def test_no_answer_from_the_model_keeps_the_rules_reply(self):
+        self.identify()
+        self.use(None)
+        self.assertEqual(self.turn('bhaiya woh nariyal tel wala bhej dena'), HI['repeat'])
+        self.basket({})
+
+    def test_low_confidence_speech_is_not_sent_to_the_model(self):
+        self.identify()
+        self.use({'action': 'order', 'items': [{'sku': 'P001', 'qty': 10, 'boxes': False}]})
+        self.turn('nariyal tel 10', confidence=0.4)
+        self.assertEqual(self.asked, [])
+        self.basket({})
