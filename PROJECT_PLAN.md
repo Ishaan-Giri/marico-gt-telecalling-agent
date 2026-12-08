@@ -26,7 +26,8 @@ Results after the 8 December conversation fixes (the morning baseline was 31 of 
 | Same cases, Hinglish | 10 | 0 | Was 1 of 10. |
 | [Demo replays](tests/test_demo.py) | 7 | 0 | Hindi six-pack order, the brief’s dialogue (two versions), relevant small-bottle clarification, price question that survives a pack clarification, Hindi kept through one English question, and a mid-order callback that records the draft. |
 | [Order controls](tests/test_demo.py) | 3 | 0 | Verified the calling window and suppression, idempotent confirmation, and two concurrent calls competing for the last available stock. |
-| **Total** | **59** | **0** | **59 independently runnable text scenarios.** |
+| [Trade-up](tests/test_demo.py) | 1 | 0 | Accepting the 200 ml to 500 ml trade-up keeps at least the ordered volume. |
+| **Total** | **60** | **0** | **60 independently runnable text scenarios.** |
 
 These scripts were visible while the fixes were made, so they show the agent meets its stated behaviour, not how it handles wordings nobody has tried. The held-out evaluation that would measure that is deferred to the roadmap.
 
@@ -78,7 +79,7 @@ Agreed on 8 December. The free-tier model evaluation and the held-out conversati
 |---|---|---|
 | 8 Dec | Put the project under git (local only). | Done |
 | 8 Dec | Fix conversation failures in order: I4, I5, I1/I7, then I2/I6 and the remaining Hindi and Hinglish gaps. Rerun the full suite after each fix and update the baseline table. | Done: 59 of 59 |
-| 8 Dec | Write B (architecture) and C (business logic). | |
+| 8 Dec | Write B (architecture) and C (business logic). | Done: [B](docs/B_architecture.md), [C](docs/C_business_logic.md). Also fixed a trade-up bug found while documenting C (10 × 200 ml became 1 × 500 ml); 60 of 60 tests pass. |
 | 9 Dec morning | Live microphone check in Chrome, one Hindi and one English call (needs the user at the machine). Fix what breaks. | |
 | 9 Dec | Write D (business impact) and E (roadmap and scale to 500,000 outlets a day). | |
 | 9 Dec | README, demo script, combined PDF, final test run and plan update. | |

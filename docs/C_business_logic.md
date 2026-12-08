@@ -1,0 +1,88 @@
+# C. Business logic
+
+This section explains how the agent decides when to call, what to recommend, how much, when to cross-sell and when to hand over to a person. Each rule states whether it is **implemented** in the prototype or **proposed** for production. A worked example for one outlet follows the rules.
+
+## When to call
+
+**Implemented**
+
+- **Eligibility.** The outlet is not flagged do-not-call in the workbook (R001, R025 and R082 are) and has not opted out during an earlier call.
+- **Calling window.** A call can start only inside the outlet’s preferred window from the workbook, for example 17:00–19:00.
+- **Priority.** The call list puts the most overdue outlets first. “Overdue” is the largest gap, across the outlet’s SKUs, between days since that SKU was last ordered and the outlet’s usual purchase interval.
+
+**Proposed for production**
+
+- Rank by expected order value multiplied by how overdue the outlet is, and fill the day’s calling capacity from the top of that list.
+- Book callbacks at the time the retailer asked for. Retry unanswered calls in the next window, at most three attempts a week.
+- Use the outlet’s last *order* date rather than per-SKU dates. In the synthetic data, 99 of 100 outlets show at least one SKU past its usual interval (median 26 days). That makes every outlet look due, so priority matters more than eligibility.
+
+## What to recommend
+
+**Implemented.** The agent proposes products the outlet has bought before, in stock at its mapped distributor (at least the minimum order quantity available). It ranks them by:
+
+> score = days since last ordered ÷ usual purchase interval (days), + 0.25 if the brand is one of the outlet’s preferred brands
+
+A score above 1 means the outlet is past its usual reorder point for that SKU. The agent opens with the top-ranked product. If the retailer mentions a brand while answering the identity question (“haan, Parachute ka stock kam hai”), it opens with that brand’s top product instead.
+
+The agent never recommends a product with no stock. If the retailer asks for one, it says how many are available and offers another pack of the same product if one is in stock.
+
+## How much to recommend
+
+**Implemented.**
+
+> suggested packs = ⌈ (last order quantity + average monthly quantity × usual purchase interval ÷ 30) ÷ 2 ⌉
+
+This averages two estimates: what the outlet bought last time, and what it typically sells over one purchase interval. The result is then:
+
+- raised to at least the minimum order quantity, and
+- capped at the distributor’s available stock.
+
+The retailer’s own number always wins. The agent never pushes beyond stock and never guesses box or carton sizes: it asks for the number of individual packs, because the workbook gives no pack-per-box conversion. Vague amounts (“a few more than last time”) get a request for an exact number.
+
+## When to cross-sell
+
+**Implemented.** The agent makes **at most one** optional offer per call. The offer comes after the retailer’s first order line is in the basket, so the retailer’s own need is handled first. The offer must be in stock. The first rule that applies, in this priority order, decides it:
+
+1. **Trade-up.** The outlet is tagged “Parachute 200 ml to 500 ml trade-up” and has just ordered the 200 ml pack. The agent suggests replacing it with 500 ml packs of at least the same volume (10 × 200 ml becomes 4 × 500 ml).
+2. **Workbook cross-sell tag.** The outlet’s tag names a product (Saffola Gold, Saffola Oats, Livon or Set Wet) from a brand not yet in the basket.
+3. **Purchase history.** Another brand the outlet has bought before and has not yet ordered today.
+
+If the retailer declines, or says “confirm” or “that’s all”, the agent drops the offer and reads back the order. Saying “confirm” is never taken as accepting the optional product.
+
+## When to escalate
+
+| Situation | What the agent does | Recorded for follow-up |
+|---|---|---|
+| Retailer asks for a person or a sales representative | Ends politely and hands over | Handoff task, with any draft basket |
+| Unclear speech, or speech recognised with low confidence | Asks again; after three unclear turns without progress, hands over | Handoff task |
+| Complaint about a previous order | Logs it and continues the order in progress | Complaint task with the retailer’s words |
+| Request for an extra discount or scheme | Quotes only the listed billing price and says a representative can discuss terms; no discount is applied | Not yet logged (planned) |
+| Busy, or asks to be called later | Ends politely | Callback task with the retailer’s words (including any time they gave) and any draft basket. Turning those words into a scheduled slot is proposed for production. |
+| “Don’t call again” | Ends and blocks the outlet from future calls | Opt-out |
+| Wrong number or not the retailer | Ends without mentioning purchase history | Nothing about the outlet is disclosed |
+| Stocked up but mentions a competitor’s promotion | Ends without creating an order | Market insight task |
+
+## Worked example: R002, Modern Kirana Store, Lucknow
+
+| Workbook fact | Value |
+|---|---|
+| Language, window | Hindi, 17:00–19:00 |
+| Distributor | D001 |
+| Usual purchase interval | 27 days |
+| Preferred brands | Livon, Parachute |
+| Cross-sell tag | No clear opportunity |
+
+**When:** the most overdue SKU is Saffola Active 1 litre, last ordered 45 days ago: 45 − 27 = 18 days overdue.
+
+**What and how much.** The top-ranked product is Parachute Advansed Aloe Vera 200 ml:
+
+- Score: last ordered 42 days ago, so 42 ÷ 27 = 1.56, plus 0.25 because Parachute is a preferred brand, giving 1.81.
+- Quantity: last order 9 packs, average monthly 9 packs, so ⌈(9 + 9 × 27 ÷ 30) ÷ 2⌉ = ⌈8.55⌉ = **9 packs**. D001 has 38, so no cap applies.
+
+The agent opens: “आपने 42 दिन पहले Parachute Advansed Aloe Vera 200 ml के 9 पैक लिए थे। क्या इस बार 9 पैक चाहिए?” (“You took 9 packs of Parachute Advansed Aloe Vera 200 ml 42 days ago. Would you like 9 packs this time?”)
+
+**Cross-sell.** Suppose the retailer orders Parachute Coconut Oil 500 ml instead. R002 has no cross-sell tag, so rule 3 applies: Saffola is a brand R002 has bought but not ordered today. The agent offers Saffola Active 1 litre:
+
+- Quantity: last order 2, average monthly 4, so ⌈(2 + 4 × 27 ÷ 30) ÷ 2⌉ = **3 packs**. D001 has only 6 in stock, so the offer is well within it.
+
+**Confirmation.** The retailer says “nahi”. The agent reads back the order, for example “Parachute Coconut Oil 500 ml × 6 (₹1,056). Total ₹1,056 at distributor billing prices.” It places the order only after an explicit “haan” or “confirm”.
