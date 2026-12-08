@@ -125,8 +125,9 @@ class Handler(BaseHTTPRequestHandler):
                     raise Problem('Expected 16 kHz mono PCM audio.')
                 if len(body)<3200 or len(body)%2:
                     raise Problem('The recording was too short. Speak, then pause.')
-                if sarvam.available():
-                    cid=parse_qs(url.query).get('call',[''])[0]
+                cid=q.get('call',[''])[0]
+                # Local English (no call id, engine=local) must not be routed to Sarvam just because a key is set.
+                if sarvam.available() and cid and q.get('engine',[''])[0]!='local':
                     with connect(desk.path) as db:
                         locale=LOCALES[desk.state(db,cid)['language']]
                     try:

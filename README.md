@@ -47,7 +47,7 @@ The console then defaults to **Sarvam voice**:
 python -B -m unittest discover -s tests -v
 ```
 
-97 tests run in about 9 seconds against a fresh copy of the workbook. No microphone, network or API key is needed. They cover:
+132 tests run in about 13 seconds against a fresh copy of the workbook. No microphone, network or API key is needed. They cover:
 
 - **The workbook's 19 call scenarios** (CS01–CS19).
 - **Ten interruption cases in English, Devanagari Hindi and Hinglish.** The retailer interrupts, corrects, declines or asks a side question, and the basket and the open question must survive (I1–I10).

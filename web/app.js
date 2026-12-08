@@ -222,7 +222,7 @@ async function localMic(){
  const finish=async()=>{if(ended)return;cleanUp();voiceMsg('Transcribing locally…');
   const samples=new Float32Array(length);let offset=0;for(const chunk of chunks){samples.set(chunk,offset);offset+=chunk.length;}
   const pcm=new Int16Array(Math.floor(length*16000/rate));for(let i=0;i<pcm.length;i++){const a=Math.floor(i*rate/16000),b=Math.min(length,Math.floor((i+1)*rate/16000));let v=0;for(let j=a;j<b;j++)v+=samples[j];pcm[i]=Math.max(-32768,Math.min(32767,v/Math.max(1,b-a)*32767));}
-  try{const res=await fetch('/api/transcribe',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:pcm});const d=await res.json();if(!res.ok)throw Error(d.error);$('reply').value=d.text;voiceMsg(d.text?'Check the transcript, then send your reply.':'No words detected. Record again or type a reply.');$('reply').focus();}
+  try{const res=await fetch('/api/transcribe?engine=local',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:pcm});const d=await res.json();if(!res.ok)throw Error(d.error);$('reply').value=d.text;voiceMsg(d.text?'Check the transcript, then send your reply.':'No words detected. Record again or type a reply.');$('reply').focus();}
   catch(e){voiceMsg(e.message);}
  };
  capture={finish,cancel:cleanUp};micLabel('Finish recording');voiceMsg('Recording English locally. Press Finish recording when done.');limit=setTimeout(finish,23000);

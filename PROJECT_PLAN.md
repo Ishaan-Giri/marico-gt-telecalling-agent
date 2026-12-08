@@ -27,8 +27,8 @@ Results after the 8 December conversation fixes and the surprise-scenario rehear
 | [Demo replays](tests/test_demo.py) | 15 | 0 | Hindi six-pack order, the brief’s dialogue (two versions), relevant small-bottle clarification, price question that survives a pack clarification, Hindi kept through one English question, mid-order callback that records the draft, discount request logged without losing the open quantity, complaint during a cross-sell, accepting an offer by brand name, “Yes, confirm”, price question during a cross-sell, negated-number corrections in three languages, “who are you?” answered, and a quantity kept through a which-pack question. |
 | [Order controls](tests/test_demo.py) | 3 | 0 | Verified the calling window and suppression, idempotent confirmation, and two concurrent calls competing for the last available stock. |
 | [Trade-up](tests/test_demo.py) | 1 | 0 | Accepting the 200 ml to 500 ml trade-up keeps at least the ordered volume. |
-| [Review regressions](tests/test_review_regressions.py) | 20 | 0 | Added 8 Dec night: the wordings from the project review (see below). |
-| **Total** | **88** | **0** | **88 independently runnable text scenarios** (plus 9 Sarvam tests: 97 overall). Every turn of every scenario also checks that “updated” is said only when the basket changed. |
+| [Review regressions](tests/test_review_regressions.py) | 40 | 0 | Added 8 Dec night: wordings from the project review, the live voice sessions and the independent review of 84d58ae (see below). |
+| **Total** | **108** | **0** | **108 independently runnable text scenarios** (plus 24 speech, streaming and key-loading tests: 132 overall). Every turn of every scenario also checks that “updated” is said only when the basket changed. |
 
 These scripts were visible while the fixes were made, so they show the agent meets its stated behaviour, not how it handles wordings nobody has tried. The held-out evaluation that would measure that is deferred to the roadmap.
 
@@ -149,6 +149,12 @@ The held-out set is being kept from the developer: `retailer-holdout-v1.json` is
        - “फोन काट दीजिए” ends the call.
        - “कल बात करते हैं” is a callback.
      - Tests: 122.
+   - **Independent review of 84d58ae (8 Dec night).** Four findings, all reproduced, then fixed with tests:
+     - **High:** after a read-back, a low-confidence “make that three” got “please repeat”, and a following “Yes” placed the original six-pack order. An unclear turn now voids the read-back; a later yes gets a fresh read-back.
+     - **High:** “Not 7” set the line to 7. A rejected number with no replacement now changes nothing and asks for the quantity. “Nahi, 8 kar do” still corrects.
+     - **High:** “Cancel the entire order” and “No order today” kept the draft. Whole-order cancellation is now its own intent: it clears the draft, says so and offers one callback. “That is all” still finishes the order.
+     - **Medium:** Local English transcription was sent to Sarvam whenever a key was set, failing with “Call not found”. The local microphone now asks for the local engine.
+   - **Fourth live session (R027).** Callback requests with a delay or a time were missed: “5 मिनट बाद कॉल करें”, “1 घंटे बाद कॉल करिए”, “9:30 बजे कॉल करिए”, and “9:45” in reply to the callback offer. All are now callbacks. Tests: 132.
    - **Still to run by voice:** a quantity correction on R002 (“make it 20, not 15” / “15 ki jagah 20”), and a Hindi-to-English switch followed by a refusal and a callback.
 2. ~~Fix the wrong-result and early-ending cases in the rules.~~ Done; see above.
 3. Optionally, a key-gated language-model understanding layer that proposes structured actions, which the rule engine validates. It would be measured on a held-out set of unscripted turns written before tuning.

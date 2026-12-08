@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from .data import connect, label, now, pack_json
 from .languages import LOCALES, TEXT
-from .nlu import PACK, CONFIRM, INDEX, NO, SAME, TERMS, YES, clean, contains, ground, normalize, quantity, volume
+from .nlu import PACK, CONFIRM, INDEX, NO, SAME, TERMS, WHEN, YES, clean, contains, ground, normalize, quantity, volume
 
 
 class Problem(Exception):
@@ -175,6 +175,8 @@ class Desk:
         return say(s,'offer_callback')
 
     def unsure(self,db,s):
+        # Whatever was misheard may have been a correction: the last read-back can no longer be confirmed.
+        s['confirmable']=False
         s['unclear']+=1
         if s['unclear']>=3:
             return self.close(db,s,'human','human',s['transcript'][-1]['text'])
@@ -184,7 +186,7 @@ class Desk:
         if not s['cart']:
             s.update(phase='shopping',pending=[],offered=None)
             return say(s,'empty')
-        s.update(phase='review',pending=[],offered=None)
+        s.update(phase='review',pending=[],offered=None,confirmable=True)
         lines=self.lines(s)
         items=', '.join(f"{x['product']} {x['pack']} × {x['quantity']} (₹{amount(x['line_value_inr'])})" for x in lines)
         return say(s,'summary',lines=items,total=amount(sum(x['line_value_inr'] for x in lines)))
@@ -362,6 +364,15 @@ class Desk:
             # "Nothing more" with a draft basket means finish, not abandon.
             s.update(offered=None,pending=[])
             return self.review(s)
+        if intent=='cancel':
+            # "Cancel the entire order" empties the draft, unlike "nothing more", which finishes it.
+            had=bool(s['cart'])
+            s['cart'].clear()
+            s.update(pending=[],offered=None,confirmable=False)
+            reply=say(s,'cancelled')+' ' if had else ''
+            if not s.get('callback_offered'):
+                return reply+self.offer_callback(s)
+            return reply+self.close(db,s,'declined','bye')
         if intent=='decline' and not s.get('callback_offered'):
             return self.offer_callback(s)
         if intent=='browse' and s['verified']:
@@ -393,8 +404,9 @@ class Desk:
             # "Haan theek hai" accepts; "achha ruko, parachute 500 ml 4 pack" is an order, not a yes.
             opens_yes=bool(words) and (words[0] in YES or ' '.join(words[:2]) in YES)
             ordering=re.search(r'\d',normalize(raw)) or set(re.findall('[a-z]+',normalize(raw)))&TERMS
-            if (yes or (opens_yes and not ordering)) and not refused:
-                return self.close(db,s,'callback','callback',raw+' | Accepted the offered callback; no time given.')
+            if (yes or (opens_yes and not ordering) or (WHEN.search(t) and not refused)) and not refused:
+                when='' if WHEN.search(t) else '; no time given'
+                return self.close(db,s,'callback','callback',raw+f' | Accepted the offered callback{when}.')
             if refused:
                 return self.close(db,s,'declined','bye')
             # Anything else ("ruko, ek parachute bhej do") carries on as an ordinary turn.
@@ -435,6 +447,15 @@ class Desk:
             return say(s,'switched')+' '+self.resume(s)
         if SAME.search(t) and not re.search(r'\d',normalize(raw)):
             return self.same_as_last(db,s,raw)
+        rejected=re.fullmatch(r'(?:not|nahi|nahin|no|नहीं|नही)\s+\d+',normalize(raw))
+        if rejected and s['verified']:
+            # "Not 7" rejects a number without giving one: change nothing and ask.
+            line=s['pending'][:1] or (list(s['cart']) if len(s['cart'])==1 else [])
+            if line:
+                s.update(phase='quantity',pending=line,offered=None)
+                return say(s,'quantity',name=label(self.cat.products[line[0]]))
+            s.update(phase='shopping',pending=[],offered=None)
+            return say(s,'clarify')
         phase=s['phase']
         carried=s.pop('asking',None) if phase=='disambiguate' else None
         s.pop('asking',None)
@@ -443,7 +464,8 @@ class Desk:
         if yes:
             s['unclear']=0
             if phase=='review':
-                return self.commit(db,s)
+                # A yes binds only to a read-back nothing has cast doubt on since.
+                return self.commit(db,s) if s.get('confirmable',True) else self.review(s)
             if phase in ('suggestion','cross') and s['offered'] and confirm_only:
                 s.update(offered=None,pending=[])
                 return self.review(s)

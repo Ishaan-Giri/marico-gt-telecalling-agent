@@ -57,7 +57,10 @@ If the retailer declines, or says “confirm” or “that’s all”, the agent
 | Unclear speech, or speech recognised with low confidence | Asks again; after three unclear turns without progress, hands over | Handoff task |
 | Complaint about a previous order, named (“complaint”, “galat maal”) or described (“2 packet phate hue the”, “you sent Active instead of Gold”) | Logs it, tells the retailer which order is on record as their last, and continues the order in progress | Complaint task with the retailer’s words and the last order on record |
 | Request for an extra discount or scheme | Quotes only the listed billing price, says a representative can discuss terms, and returns to the open question; no discount is applied | Discount task with the retailer’s words |
-| Refuses the order (“kuch nahi chahiye”, “not interested”) | Offers one callback. A yes or a time records it; a second refusal ends the call | Callback task if accepted; otherwise nothing |
+| Refuses the order (“kuch nahi chahiye”, “not interested”) | Offers one callback. A yes or a time (“9:45”, “kal shaam”) records it; a second refusal ends the call | Callback task if accepted; otherwise nothing |
+| Cancels the whole order (“cancel the entire order”, “no order today”, “पूरा ऑर्डर कैंसिल”) | Clears the draft, says nothing will be placed, offers one callback | No order; callback task if accepted |
+| Rejects a number without giving one (“not 7”) | Changes nothing and asks for the quantity | None |
+| Speech the agent could not make out, during a read-back | Asks again. The read-back can no longer be confirmed: a later “yes” gets a fresh read-back, not an order | None |
 | Busy, or asks to be called later | Ends politely | Callback task with the retailer’s words (including any time they gave) and any draft basket. Turning those words into a scheduled slot is proposed for production. |
 | “Don’t call again” | Ends and blocks the outlet from future calls | Opt-out |
 | Wrong number or not the retailer | Ends without mentioning purchase history | Nothing about the outlet is disclosed |

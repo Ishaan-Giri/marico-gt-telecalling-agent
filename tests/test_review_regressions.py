@@ -271,3 +271,80 @@ class SecondLiveSession(RetailerCall):
         self.turn('कल कल बात करते हैं।', final=True)
         self.assertEqual(self.call['outcome'], 'callback')
         self.assertIn('Draft: Parachute Coconut Oil 500 ml × 6', self.tasks()[0][1])
+
+
+class ConfirmationAndCancellation(RetailerCall):
+    """Findings from the independent review of 84d58ae."""
+
+    def six_packs_read_back(self):
+        self.identify()
+        self.turn('Parachute 500 ml 6 packs')
+        self.turn('no')
+        self.readback({'P001': 6})
+
+    def test_yes_after_an_unclear_correction_reads_back_instead_of_ordering(self):
+        self.six_packs_read_back()
+        self.assertEqual(self.turn('make that three', confidence=0.4), HI['repeat'])
+        self.turn('Yes')                       # not final: it must not place the order
+        self.readback({'P001': 6})             # a fresh read-back, now confirmable
+        self.confirm({'P001': 6}, 'Yes')
+
+    def test_repeated_correction_is_applied_and_read_back(self):
+        self.six_packs_read_back()
+        self.turn('make that three', confidence=0.4)
+        self.turn('make that three')
+        self.confirm({'P001': 3}, 'Yes')
+
+    def test_a_rejected_number_without_a_replacement_changes_nothing(self):
+        self.six_packs_read_back()
+        self.assertIn('कितने पैक', self.turn('Not 7'))
+        self.basket({'P001': 6})
+        self.turn('5')
+        self.readback({'P001': 5})
+
+    def test_rejection_with_a_replacement_still_corrects(self):
+        self.six_packs_read_back()
+        self.turn('nahi, 8 kar do')
+        self.readback({'P001': 8})
+
+    def test_cancelling_the_entire_order_clears_the_draft(self):
+        for words in ('Cancel the entire order', 'No order today', 'पूरा ऑर्डर कैंसिल कर दो'):
+            with self.subTest(words=words):
+                self.call = self.desk.start('R002')
+                self.six_packs_read_back()
+                reply = self.turn(words)
+                self.assertTrue(reply.startswith(HI['cancelled']), reply)
+                self.basket({})
+                self.turn('हाँ', final=True)          # accepts the callback offer, which is all a yes can do now
+                self.assertEqual(self.call['outcome'], 'callback')
+                self.assertEqual(self.orders(), [])
+
+    def test_nothing_more_still_finishes_the_order(self):
+        self.six_packs_read_back()
+        self.turn('that is all')
+        self.readback({'P001': 6})
+
+
+class CallbackTimes(RetailerCall):
+    """Lines from the live call to R027 on 8 December: callback requests with a delay or a time."""
+
+    def test_delays_and_times_are_callbacks(self):
+        for words in ('कृपया करके 5 मिनट बाद कॉल करें।', 'अभी नहीं, 1 घंटे बाद कॉल करिए।',
+                      'मुझे 9:30 बजे कॉल करिए।', 'call me after 2 hours'):
+            with self.subTest(words=words):
+                self.call = self.desk.start('R002')
+                self.turn(words, final=True)
+                self.assertEqual(self.call['outcome'], 'callback')
+                self.assertEqual(self.tasks(), [('callback', words)])
+
+    def test_a_time_answers_the_callback_offer(self):
+        self.turn('नहीं')
+        self.assertEqual(self.call['phase'], 'callback_offer')
+        self.turn('9:45।', final=True)
+        self.assertEqual(self.call['outcome'], 'callback')
+        self.assertEqual(self.tasks(), [('callback', '9:45। | Accepted the offered callback.')])
+
+    def test_dont_call_still_opts_out(self):
+        self.identify()
+        self.turn('दोबारा फोन मत करना।', final=True)
+        self.assertEqual(self.call['outcome'], 'opt_out')

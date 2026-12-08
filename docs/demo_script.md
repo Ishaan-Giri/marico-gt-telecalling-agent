@@ -113,5 +113,5 @@ A second “nahi” ends the call with no task. “Phone mat karna” (don't cal
 ## Questions the panel may ask
 
 - **Where's the AI?** The agent interprets free speech in 11 languages, including Hinglish numbers, sizes and corrections. It ranks products from purchase history and picks one cross-sell per call. Prices, stock and order commitment stay deterministic on purpose, so the agent can never invent a price or place an unconfirmed order. E explains where a language model fits in production and how it would be evaluated first.
-- **How do you know it works?** `python -B -m unittest discover -s tests -v` runs 97 tests in about 9 seconds, including all 19 workbook scenarios and 20 retailer wordings found in our own review that earlier tests missed.
+- **How do you know it works?** `python -B -m unittest discover -s tests -v` runs 132 tests in about 13 seconds, including all 19 workbook scenarios and 20 retailer wordings found in our own review that earlier tests missed.
 - **What does it cost?** ₹0 without a key, or about ₹3–4 per call with Sarvam voice. D and E estimate ₹4–13 per 3-minute call in production, against about ₹19.50 for a human telecaller.

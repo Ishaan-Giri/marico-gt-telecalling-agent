@@ -172,6 +172,12 @@ class ServerWiring(SarvamCase):
         result = self.post('/api/transcribe?call=' + self.call['id'], b'\0\0' * 16000, 'application/octet-stream')
         self.assertEqual(result, {'text': 'Parachute 500 ml ke 6 pack', 'language': 'hi-IN', 'engine': 'sarvam'})
 
+    def test_local_english_recording_is_not_sent_to_sarvam(self):
+        with mock.patch('app.transcribe', return_value='parachute five hundred ml six packs'):
+            result = self.post('/api/transcribe?engine=local', b'\0\0' * 16000, 'application/octet-stream')
+        self.assertEqual(result, {'text': 'parachute five hundred ml six packs', 'engine': 'pocketsphinx'})
+        self.assertEqual(FakeSarvam.seen, [])
+
     def test_playback_route_returns_sarvam_audio(self):
         audio = self.post('/api/playback', {'call': self.call['id']})
         self.assertTrue(audio.startswith(b'RIFF'))

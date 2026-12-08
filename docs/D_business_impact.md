@@ -68,7 +68,7 @@ Notes on the AI cost:
 
 ## What the prototype already shows
 
-These are measured in the 88 automated conversation tests, not projected:
+These are measured in the 108 automated conversation tests, not projected:
 
 - **No order without an explicit confirmation of the latest read-back.** That includes retailer interruptions, corrections, language switches and side questions, in English, Hindi and Hinglish.
 - **No line accepted beyond the distributor's stock.** Two calls competing for the last units produce exactly one order.

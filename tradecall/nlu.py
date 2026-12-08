@@ -41,7 +41,8 @@ PHRASES = {
  'human':"human|इंसान से बात|इन्सान से बात|किसी आदमी से|असली आदमी|सेल्समैन से|मैनेजर से बात|एजेंट से बात|representative|sales rep|speak to a person|agent se baat|insaan se baat|kisi aadmi se baat|salesman se baat|प्रतिनिधि|प्रतिनिधी|প্রতিনিধি|பிரதிநிதி|પ્રતિનિધિ|ప్రతినిధి|ಪ್ರತಿನಿಧಿ|പ്രതിനിധി|ପ୍ରତିନିଧି",
  'discount':"discount|डिस्काउंट|स्कीम|special rate|scheme|extra margin|chhoot|chhut|छूट|सवलत|ছাড়|ரியாயத்து|சலுகை|છૂટ|రాయితీ|ರಿಯಾಯಿತಿ|ഇളവ്|ରିହାତି|ৰেহাই",
  'insight':"competitor|other brand promotion|rival brand|दूसरे ब्रांड|प्रतिस्पर्धी",
- 'decline':"not interested|nothing|nothing today|nothing else|kuch nahi|kuchh nahi|aur kuch nahi|कुछ नहीं|और कुछ नहीं|no order today|don't need anything|do not need anything|nothing today|fully stocked|stocked up|no thanks goodbye|kuch nahi chahiye|abhi kuch nahi|order nahi chahiye|nahi chahiye abhi|abhi nahi chahiye|अभी नहीं चाहिए|ऑर्डर नहीं चाहिए|नको आहे|কিছু লাগবে না|எதுவும் வேண்டாம்|ઓર્ડર નથી|ఆర్డర్ వద్దు|ಆರ್ಡರ್ ಬೇಡ|ഓർഡർ വേണ്ട|ଅର୍ଡର ଦରକାର ନାହିଁ",
+ 'cancel':"cancel the entire order|cancel the whole order|cancel the full order|cancel the order|cancel my order|cancel the basket|cancel everything|cancel all|cancel it all|no order today|don't place the order|do not place the order|don't want to order|do not want to order|order cancel|order cancel kar do|poora order cancel|pura order cancel|sab cancel|order nahi chahiye|order mat bhejo|order mat bhejna|ऑर्डर कैंसिल|ऑर्डर कैंसल|पूरा ऑर्डर कैंसिल|पूरा ऑर्डर रद्द|ऑर्डर रद्द|सब कैंसिल|ऑर्डर नहीं चाहिए|ऑर्डर मत भेजो|आज ऑर्डर नहीं",
+ 'decline':"not interested|nothing|nothing today|nothing else|kuch nahi|kuchh nahi|aur kuch nahi|कुछ नहीं|और कुछ नहीं|don't need anything|do not need anything|nothing today|fully stocked|stocked up|no thanks goodbye|kuch nahi chahiye|abhi kuch nahi|nahi chahiye abhi|abhi nahi chahiye|अभी नहीं चाहिए|नको आहे|কিছু লাগবে না|எதுவும் வேண்டாம்|ઓર્ડર નથી|ఆర్డర్ వద్దు|ಆರ್ಡರ್ ಬೇಡ|ഓർഡർ വേണ്ട|ଅର୍ଡର ଦରକାର ନାହିଁ",
  'summary':"review|बस इतना ही|बस इतना|बस इतना ही चाहिए|read back|readback|checkout|check out|summary|that's all|that is all|place my order|finish order|total batao|total bata do|total kitna|order sunao|order batao|bas itna hi|bas itna|ऑर्डर सुनाओ|कुल बताओ|सारांश|হিসাব|மொத்தம்|કુલ|మొత్తం|ಒಟ್ಟು|ആകെ|ମୋଟ|মুঠ",
  'repeat':"unclear|फिर से बोलिए|दोबारा बोलिए|समझ नहीं आया|could not hear|can't hear|repeat please|samajh nahi aaya|phir se bolo|dobara bolo|सुनाई नहीं|दोहराइए",
  'price':"price|रेट|रेट क्या|क्या रेट|कितने का|कितने की|प्राइस|एमआरपी|cost|mrp|billing rate|how much does|what rate|daam|dam kya|rate kya|kya rate|ka rate|rate batao|kitne ka|kitne ki|keemat|kimat|bhav|भाव|दाम|कीमत|किंमत|দাম|விலை|ભાવ|ధర|ದರ|വില|ଦର",
@@ -78,6 +79,17 @@ DELIVERED = re.compile(r"\b(?:sent|delivered|delivery|received|got|came|arrived|
                        r"|आया|आए|आई|भेजा|भेजे|मिला|मिले|पिछली|पिछले")
 ORDERED = re.compile(r"\b(?:ordered|order kiya tha|mang(?:a|aya|waya|vaya) tha)\b.*\b(?:got|received|sent|aay[aei]|mil[aei]|bhej[aei])\b")
 
+# "5 मिनट बाद कॉल करें", "1 ghante baad phone karna", "9:30 बजे कॉल करिए": a request to call, often with a time.
+CALL_ME = re.compile(r"(?:\bcall|\bphone|कॉल|फोन|फ़ोन)\s*(?:back\s*)?(?:me\s*)?(?:\b(?:kar(?:o|na|en|ein|iye|ie|ijiye)|kijiye|kariye)\b"
+                     r"|\bkar\s+(?:do|dena|lena|dijiye|lijiye)\b|करें|करिए|कीजिए|करो|करना|कर\s+(?:दो|देना|लेना|दीजिए|लीजिए))"
+                     r"|\d+\s*(?:मिनट|minute|minutes|mins?|घंटे|घंटा|ghante|ghanta|hours?)\s*(?:बाद|baad|later|में|mein)"
+                     r"|\bcall me\b|\b(?:after|in)\s+\d+\s*(?:minutes?|mins?|hours?)\b")
+# A time or day on its own, as an answer to "shall I call another day?".
+WHEN = re.compile(r"\d{1,2}[:.]\d{2}|\d{1,2}\s*(?:बजे|baje|am|pm|o'clock)|\b(?:kal|parso|parson|subah|shaam|sham|dopahar|raat"
+                  r"|tomorrow|today|tonight|evening|morning|afternoon|next week|monday|tuesday|wednesday|thursday|friday"
+                  r"|saturday|sunday)\b|कल|परसों|सुबह|शाम|दोपहर|रात|अगले हफ्ते|सोमवार|मंगलवार|बुधवार|गुरुवार|शुक्रवार|शनिवार|रविवार")
+
+
 def complaint_like(text):
     return bool(DEFECT.search(text) or SHORT.search(text) or ORDERED.search(text)
                 or (WRONG.search(text) and DELIVERED.search(text)))
@@ -105,6 +117,8 @@ class IntentIndex:
         for key, phrase, _ in self.docs:
             if contains(text,phrase):
                 return key
+        if CALL_ME.search(text):
+            return 'callback'
         if complaint_like(text):
             return 'complaint'
         query = self.vector(ngrams(text))
@@ -143,7 +157,7 @@ def normalize(text):
     text = re.sub(rf'(?<!\S){neg}\s+(\d+)\s+{neg}\s+(\d+)(?!\S)', r'\2', text)
     text = re.sub(rf'^{neg}\s+\d+\s+(?=(?:make it|make|change to|change it to|kar|karo|kardo)?\s*\d+(?:\s|$))', '', text)
     text = re.sub(r'(?<!\S)(\d+)\s+(?:nahi|nahin|no|नहीं|नही)\s+(\d+)(?!\S)', r'\2', text)
-    return re.sub(rf'^{neg}\s+(?=\d+(?:\s|$))', '', text)
+    return re.sub(rf'^{neg}\s+(?=\d+\s+\S)', '', text)
 
 PACK = re.compile(r'(?<![\w.])(\d+(?:\.\d+)?)\s*(ml|litre|kg|g)\b',re.I)
 TERMS = set("parachute saffola livon set wet nihar gold active coconut jasmine aloe oats masala serum hair gel deodorant cream honey peanut butter naturals".split())
