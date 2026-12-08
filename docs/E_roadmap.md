@@ -10,7 +10,7 @@ The principle stays the same at every stage. Understanding the retailer can beco
 |---|---|
 | End-to-end call in the browser: verification, recommendation, order capture, read-back, confirmation, distributor JSON | Real phone calls (the calls are simulated) |
 | 11 languages, with romanised Hindi (Hinglish) and code-mixing | Accuracy of speech recognition in shops, which hasn't been measured |
-| 123 automated conversation tests, including all 19 workbook scenarios, 10 interruption cases in three language varieties and 48 wordings from internal and independent reviews. A language-model fallback for unparsed turns, scored on 12 held-out conversations: 4 of 12 fully correct against 2 for rules alone, no wrong orders | Most held-out calls still do not end in the expected order; a larger held-out set is needed to see why without overfitting to these 12 |
+| 137 automated conversation tests, including all 19 workbook scenarios, 10 interruption cases in three language varieties and 48 wordings from internal and independent reviews. A language-model fallback for unparsed turns, scored on 12 held-out conversations: 4 of 12 fully correct against 2 for rules alone, no wrong orders | Most held-out calls still do not end in the expected order; a larger held-out set is needed to see why without overfitting to these 12 |
 | Optional Sarvam speech-to-text and voices, hands-free turn-taking, with automatic fallback to the free path (tested against a stand-in API) | Sarvam accuracy and delay measured on real shop audio |
 | Stock, duplicate-order and confirmation safeguards | Live stock and prices from a distributor system |
 | Follow-up tasks for callbacks, complaints, discount requests and handoffs | Scheduling callbacks at the time the retailer asked for |

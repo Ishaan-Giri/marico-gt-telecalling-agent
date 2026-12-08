@@ -64,6 +64,33 @@ REJECTED=re.compile(rf"(?:not|nahi|nahin|no|नहीं|नही|(?:i )?(?:don
                     rf"|(\d+){UNITS}\s+(?:nahi|nahin|नहीं|नही)(?:\s+(?:chahiye|चाहिए))?")
 
 
+# "Place the order" said with more words: "haan sahi hai, laga do order", "theek hai, order book kar do".
+GO_AHEAD=re.compile(r"\b(?:laga|lagao|lagwa|kar|karo|kardo|kijiye|kariye|bhej|bhejo|bhejdo|book|place|final|finalise|finalize|proceed|done)\b"
+                    r"|लगा|लगाओ|लगाइए|कर\s*दो|कर\s*दीजिए|करो|भेज|बुक|फाइनल|पक्का")
+# Anything that changes, questions or delays the order, so the turn is not a plain go-ahead.
+HOLD=re.compile(r"\b(?:no|not|nahi|nahin|na|don'?t|mat|cancel|wait|ruko|ruk|rukiye|hold|but|lekin|magar|par|pehle|baad|later|change|badal|"
+                r"remove|hata|add|aur|bhi|also|plus|kya|kitna|kitne|kaun|what|how|which|why|when|where|total)\b"
+                r"|नहीं|नही|मत|कैंसिल|रुको|रुकिए|लेकिन|मगर|पहले|बाद|बदल|हटा|और|भी|क्या|कितना|कितने|कौन")
+
+
+def confirms_read_back(raw):
+    """An explicit go-ahead with extra words, as in the brief's "Haan, confirm kar dijiye".
+
+    The brief and workbook require explicit confirmation after a read-back, not a single word. A turn
+    counts only if it contains a yes or confirm phrase (or "order" with a go-ahead verb) and nothing
+    that changes, questions or delays the order: no number, product, negation, question or time."""
+    t=clean(raw)
+    norm=normalize(raw)
+    if '?' in raw or len(t.split())>12 or re.search(r'\d',norm) or set(re.findall('[a-z]+',norm))&TERMS:
+        return False
+    if HOLD.search(t) or WHEN.search(t) or asks_callback(t) or any(contains(t,b) for b in ('पैराशूट','सफोला','लिवॉन','निहार','सेट वेट')):
+        return False
+    words=t.replace(',',' ').split()
+    said_yes=any(w in YES for w in words) or any(' '.join(words[i:i+n]) in YES for n in (2,3) for i in range(len(words)))
+    said_confirm=any(contains(t,c) for c in CONFIRM)
+    return said_yes or said_confirm or bool(re.search(r'\border\b|ऑर्डर',t) and GO_AHEAD.search(t))
+
+
 def agreement(t):
     """(is it a yes, does it only confirm). "yes, confirm" and "haan ji, pakka" combine a yes with a confirmation.
 
@@ -393,7 +420,7 @@ class Desk:
         t=clean(text)
         if confidence is not None and confidence<0.65:
             return False  # unclear audio is asked again, never interpreted
-        if t in YES or t in NO or t in CONFIRM or agreement(t)[0]:
+        if t in YES or t in NO or t in CONFIRM or agreement(t)[0] or s['phase']=='review' and confirms_read_back(text):
             return False  # explicit yes, no and confirmation stay with the rules
         if re.fullmatch(r'\d+',normalize(text)) or INDEX.predict(t)=='stop':
             return False  # a bare number; an opt-out
@@ -505,6 +532,9 @@ class Desk:
         intent=INDEX.predict(t)
         if REJECTED.fullmatch(normalize(raw)):
             intent=None  # "7 nahi chahiye" turns down a number, not the order: handled below
+        if s['phase']=='review' and not s.get('via_model') and not agreement(t)[0] and confirms_read_back(raw):
+            # "Haan sahi hai, laga do order" right after the read-back: explicit, so it binds like "yes".
+            return self.commit(db,s) if s.get('confirmable',True) else self.review(s)
         if intent=='decline' and t in NO and s['phase'] in ('suggestion','cross','alternative','repeat'):
             intent=None  # "नहीं चाहिए" to one suggested product declines that product, not the call
         if intent=='complaint' and s['verified']:

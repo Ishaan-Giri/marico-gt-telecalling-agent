@@ -178,8 +178,8 @@ def normalize(text):
     text = re.sub(r'\b(\d+|two|three|four|five)\s+dozen\b',lambda m:str(12*int(WORDS.get(m[1],m[1]))),text)
     # Hindi "do"/"दो" is both the number two and the verb ending "give/do" ("bhej do", "kar do").
     # Fuse the verb form so only the numeral survives as a quantity.
-    text = re.sub(r'(?<!\S)(kar|de|bhej|hata|nikal|rakh|likh|bata)\s+do(?!\S)', r'\1do', text)
-    text = re.sub(r'(?<!\S)(कर|दे|भेज|हटा|निकाल|रख|लिख|बता)\s+दो(?!\S)', r'\1दो', text)
+    text = re.sub(r'(?<!\S)(kar|de|bhej|hata|nikal|rakh|likh|bata|laga)\s+do(?!\S)', r'\1do', text)
+    text = re.sub(r'(?<!\S)(कर|दे|भेज|हटा|निकाल|रख|लिख|बता|लगा)\s+दो(?!\S)', r'\1दो', text)
     text = re.sub(r'(?<!\S)do(?=\s+(?:pack|packs|packet|packets|piece|pieces|peti|dabba|bottle|bottles|litre|liter|kg)\b)', '2', text)
     text = re.sub(r'(?<!\S)(ke|ka|ki)\s+do(?!\S)', r'\1 2', text)
     text = ' '.join(WORDS.get(token,token) for token in re.findall(r"[^\s,!?।;:]+",text))

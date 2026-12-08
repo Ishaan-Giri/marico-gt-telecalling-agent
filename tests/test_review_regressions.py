@@ -480,7 +480,7 @@ class ModelFallback(RetailerCall):
         self.turn('Parachute 500 ml 6 packs')
         self.turn('no')
         self.use({'action': 'confirm', 'items': []})
-        self.turn('haan sahi hai, laga do order')
+        self.turn('haan sahi hai, lekin jaldi bhejna')   # the rules hold this ("lekin"); the model reads a yes
         self.readback({'P001': 6})                 # a fresh read-back, not an order
         self.desk.model = None
         self.turn('Yes', final=True)
@@ -577,8 +577,17 @@ class ModelFirst(RetailerCall):
         self.turn('Parachute 500 ml 6 packs')
         self.turn('no')
         self.plan({'action': 'confirm', 'items': []})
-        self.turn('haan sahi hai, laga do order')
+        self.turn('haan sahi hai, lekin jaldi bhejna')
         self.readback({'P001': 6})
+
+    def test_an_explicit_confirmation_with_more_words_stays_with_the_rules(self):
+        self.identify()
+        self.turn('Parachute 500 ml 6 packs')
+        self.turn('no')
+        self.plan({'action': 'confirm', 'items': []})
+        self.turn('haan sahi hai, laga do order', final=True)
+        self.assertEqual(self.asked, [])
+        self.assertEqual(self.call['outcome'], 'ordered')
 
     def test_opt_out_and_unclear_audio_never_reach_the_model(self):
         self.identify()
@@ -594,3 +603,47 @@ class ModelFirst(RetailerCall):
         self.turn('Parachute 500 ml 6 packs')
         self.assertEqual(len(self.asked), 1)
         self.basket({'P001': 6})
+
+
+class ExplicitConfirmation(RetailerCall):
+    """The brief and workbook require explicit confirmation after the read-back, not a single word:
+    the brief's own sample confirms with "Haan, confirm kar dijiye". Decided 8 December."""
+
+    def six_packs_read_back(self):
+        self.identify()
+        self.turn('Parachute 500 ml 6 packs')
+        self.turn('no')
+        self.readback({'P001': 6})
+
+    def test_a_go_ahead_with_more_words_places_the_order(self):
+        for words in ('haan sahi hai, laga do order', 'theek hai, order laga do', 'हाँ सही है, ऑर्डर लगा दो',
+                      'ji haan, pakka kar dijiye order', 'yes that is correct, please place it', 'haan, place my order'):
+            with self.subTest(words=words):
+                self.call = self.desk.start('R002')
+                self.six_packs_read_back()
+                self.turn(words, final=True)
+                self.assertEqual(self.call['outcome'], 'ordered')
+                self.assertEqual(self.call['order']['confirmation_text'], words)
+                self.assertEqual(self.call['order']['lines'][0]['quantity'], 6)
+
+    def test_anything_that_changes_questions_or_delays_the_order_does_not(self):
+        for words in ('haan, Livon bhi add karo', 'haan, kitna hua total', 'haan ruko ek minute',
+                      'haan kal bhej dena', 'haan lekin jaldi bhejna', 'nahi, abhi mat lagao', 'हाँ, पैराशूट भी डाल दो'):
+            with self.subTest(words=words):
+                self.call = self.desk.start('R002')
+                self.six_packs_read_back()
+                self.turn(words)
+                self.assertIsNone(self.call['outcome'])
+
+    def test_only_a_reply_to_the_latest_read_back_counts(self):
+        self.six_packs_read_back()
+        self.turn('make that three', confidence=0.4)          # unclear: the read-back is void
+        self.turn('haan sahi hai, laga do order')
+        self.readback({'P001': 6})                            # read back again, not placed
+        self.turn('haan sahi hai, laga do order', final=True)
+        self.assertEqual(self.call['outcome'], 'ordered')
+
+    def test_low_confidence_audio_never_confirms(self):
+        self.six_packs_read_back()
+        self.turn('haan sahi hai, laga do order', confidence=0.4)
+        self.assertIsNone(self.call['outcome'])
