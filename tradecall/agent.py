@@ -39,7 +39,8 @@ def english_turn(text):
 
 
 def say(s,key,**values):
-    return TEXT[s['language']][key].format(**values)
+    text=TEXT[s['language']][key].format(**values)
+    return re.sub(r'(?<![\d.,])1 packs\b','1 pack',text) if s['language']=='English' else text
 
 
 def amount(value):
@@ -219,10 +220,23 @@ class Desk:
             return say(s,'ambiguous',items=', '.join(label(products[k]) for k in pending))
         if phase=='suggestion' and s['offered']:
             return say(s,'history',**s['offered'])
+        if phase=='cross' and s['offered']:
+            o=s['offered']
+            return say(s,'trade' if o['trade_up'] else 'cross',qty=o['qty'],name=o['name'])
         if s['cart']:
             return self.review(s)
         s.update(phase='shopping',pending=[],offered=None)
         return say(s,'need')
+
+    def last_order(self,s):
+        """The outlet's most recent order in purchase history: (days ago, 'product pack × qty, ...')."""
+        rows=self.cat.history[s['retailer']]
+        if not rows:
+            return None
+        days=min(int(h['Days_Since_Last_Order']) for h in rows.values())
+        items=', '.join(f"{label(self.cat.products[k])} × {h['Last_Order_Quantity_Units']}"
+                        for k,h in sorted(rows.items()) if int(h['Days_Since_Last_Order'])==days)
+        return days,items
 
     def answer_questions(self,db,s,raw,confidence):
         """Split "send X and Y. What does Z cost?" into its order and its question."""
@@ -265,8 +279,13 @@ class Desk:
         intent=INDEX.predict(t)
         if intent=='complaint' and s['verified']:
             # Log it for a person, then carry on with the order the retailer was placing.
-            db.execute('INSERT INTO tasks(call_id,kind,note,created) VALUES(?,?,?,?)',(s['id'],'complaint',raw,now()))
-            return say(s,'complaint')+' '+self.resume(s)
+            last=self.last_order(s)
+            detail=raw+(' | Last order on record: '+last[1]+f' ({last[0]} days ago)' if last else '')
+            db.execute('INSERT INTO tasks(call_id,kind,note,created) VALUES(?,?,?,?)',(s['id'],'complaint',detail,now()))
+            reply=say(s,'complaint')
+            if last:
+                reply+=' '+say(s,'previous',days=last[0],items=last[1])
+            return reply+' '+self.resume(s)
         if intent=='decline' and s['cart']:
             # "Nothing more" with a draft basket means finish, not abandon.
             s.update(offered=None,pending=[])
@@ -311,8 +330,9 @@ class Desk:
             if combined:
                 return combined
         if intent=='discount':
-            s.update(phase='shopping',pending=[],offered=None)
-            return say(s,'discount')
+            # Quote list prices only; a representative decides terms. Keep whatever was being asked.
+            db.execute('INSERT INTO tasks(call_id,kind,note,created) VALUES(?,?,?,?)',(s['id'],'discount',raw,now()))
+            return say(s,'discount')+' '+self.resume(s)
         if intent=='summary':
             return self.review(s)
         if explicit_lang and not any(contains(t,b) for b in ('parachute','saffola','order','livon','nihar','पैराशूट','सफोला')):

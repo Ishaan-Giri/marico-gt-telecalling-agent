@@ -38,15 +38,24 @@ class WorkbookScenarios(RetailerCall):
     def test_CS05_switch_midcall(self):
         self.identify()
         self.turn('पैराशूट ५०० मिली के छह पैक')
-        self.turn('अंग्रेजी में बात करें')
+        offered = self.call['offered']
+        reply = self.turn('अंग्रेजी में बात करें')
         self.assertEqual(self.call['language'], 'English')
+        # The open cross-sell question carries over into English.
+        self.assertIn(offered['name'], reply)
+        self.basket({'P001': 6})
+        self.turn('No')
         self.confirm({'P001': 6})
 
     def test_CS06_log_previous_delivery_complaint(self):
         self.identify()
         request = 'My last order arrived with the wrong quantity.'
         self.turn(request)
-        self.assertEqual(self.tasks(), [('complaint', request)])
+        reply = self.call['transcript'][-1]['text']
+        self.assertRegex(reply, r'\d+ दिन पहले|\d+ days ago', 'The reply should name the last order on record')
+        [(kind, note)] = self.tasks()
+        self.assertEqual(kind, 'complaint')
+        self.assertTrue(note.startswith(request + ' | Last order on record: '), note)
         self.basket({})
 
     def test_CS07_unknown_box_conversion(self):
@@ -63,6 +72,7 @@ class WorkbookScenarios(RetailerCall):
         self.identify()
         reply = self.turn('Could I have a special discount?')
         self.assertRegex(reply, 'वितरक|listed|representative')
+        self.assertEqual(self.tasks(), [('discount', 'Could I have a special discount?')])
         self.basket({})
         self.turn('Parachute 500 ml 2 pieces')
         self.turn('Review order')

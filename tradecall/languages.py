@@ -1,7 +1,7 @@
 """Spoken prompts. Catalog names and pack sizes retain their workbook identity."""
 LOCALES = dict(English='en-IN', Hindi='hi-IN', Tamil='ta-IN', Gujarati='gu-IN', Marathi='mr-IN',
                Telugu='te-IN', Kannada='kn-IN', Malayalam='ml-IN', Bengali='bn-IN', Odia='or-IN', Assamese='as-IN')
-KEYS = """greet verify need history quantity added summary placed ambiguous clarify boxes stock alternative price cross trade discount callback complaint human bye stop wrong repeat empty insight options removed switched multi""".split()
+KEYS = """greet verify need history quantity added summary placed ambiguous clarify boxes stock alternative price cross trade discount callback complaint human bye stop wrong repeat empty insight options removed switched multi previous""".split()
 TEXT = {}
 def language(name, text):
     lines = text.strip().splitlines()
@@ -39,6 +39,7 @@ These packs are available: {items}.
 I’ve removed {name}.
 We can continue in English.
 Let’s take those one at a time. Please give me the first product, pack size and quantity.
+Our records show your last order, {days} days ago: {items}.
 """)
 language('Hindi', """
 नमस्ते, मैं मारिको की एआई बिक्री सहायक हूँ। क्या मेरी बात {shop} से हो रही है और आपके पास दो मिनट हैं?
@@ -71,6 +72,7 @@ language('Hindi', """
 {name} हटा दिया है।
 हम हिंदी में बात करेंगे।
 एक-एक करके लेते हैं। पहले उत्पाद का नाम, पैक का आकार और संख्या बताएं।
+हमारे रिकॉर्ड में आपका पिछला ऑर्डर {days} दिन पहले का है: {items}।
 """)
 language('Tamil', """
 வணக்கம். நான் மாரிகோவின் தானியங்கி விற்பனை உதவியாளர். இது {shop} தானா? இப்போது பேசலாமா?
@@ -103,6 +105,7 @@ language('Tamil', """
 {name} நீக்கப்பட்டது.
 தமிழில் பேசலாம்.
 ஒவ்வொன்றாகச் சொல்லுங்கள். முதல் பொருள், அளவு, எண்ணிக்கை என்ன?
+எங்கள் பதிவில் உங்கள் கடைசி ஆர்டர் {days} நாட்களுக்கு முன்: {items}.
 """)
 language('Marathi', """
 नमस्कार, मी मारिकोची स्वयंचलित विक्री सहाय्यक आहे. हे {shop} आहे का? आता बोलायला वेळ आहे का?
@@ -135,6 +138,7 @@ language('Marathi', """
 {name} काढले आहे.
 आपण मराठीत बोलूया.
 एकावेळी एक वस्तू सांगूया. आधी नाव, आकार आणि संख्या सांगा.
+आमच्या नोंदीनुसार तुमची मागील ऑर्डर {days} दिवसांपूर्वीची: {items}.
 """)
 language('Gujarati', """
 નમસ્તે, હું મારિકોની સ્વચાલિત વેચાણ સહાયક છું. શું આ {shop} છે અને અત્યારે વાત થઈ શકે?
@@ -167,6 +171,7 @@ language('Gujarati', """
 {name} કાઢી નાખ્યું છે.
 ગુજરાતીમાં વાત કરીએ.
 એક પછી એક લઈએ. પહેલાં નામ, પેકનું માપ અને સંખ્યા કહો.
+અમારા રેકોર્ડ મુજબ તમારો છેલ્લો ઓર્ડર {days} દિવસ પહેલાંનો છે: {items}.
 """)
 language('Telugu', """
 నమస్కారం, నేను మారికో ఆటోమేటెడ్ సేల్స్ సహాయకురాలిని. ఇది {shop} కదా? ఇప్పుడు మాట్లాడవచ్చా?
@@ -199,6 +204,7 @@ language('Telugu', """
 {name} తొలగించాను.
 తెలుగులో మాట్లాడదాం.
 ఒక్కొక్కటిగా చెప్పండి. ముందు వస్తువు పేరు, పరిమాణం, సంఖ్య చెప్పండి.
+మా రికార్డుల ప్రకారం మీ చివరి ఆర్డర్ {days} రోజుల క్రితం: {items}.
 """)
 language('Kannada', """
 ನಮಸ್ಕಾರ, ನಾನು ಮಾರಿಕೋದ ಸ್ವಯಂಚಾಲಿತ ಮಾರಾಟ ಸಹಾಯಕಿ. ಇದು {shop} ಅಲ್ಲವೇ? ಈಗ ಮಾತನಾಡಬಹುದೇ?
@@ -231,6 +237,7 @@ language('Kannada', """
 {name} ತೆಗೆದಿದ್ದೇನೆ.
 ಕನ್ನಡದಲ್ಲಿ ಮಾತನಾಡೋಣ.
 ಒಂದೊಂದಾಗಿ ಹೇಳಿ. ಮೊದಲು ಉತ್ಪನ್ನ, ಗಾತ್ರ ಮತ್ತು ಸಂಖ್ಯೆ ತಿಳಿಸಿ.
+ನಮ್ಮ ದಾಖಲೆಯ ಪ್ರಕಾರ ನಿಮ್ಮ ಕೊನೆಯ ಆರ್ಡರ್ {days} ದಿನಗಳ ಹಿಂದೆ: {items}.
 """)
 language('Malayalam', """
 നമസ്കാരം, ഞാൻ മാരിക്കോയുടെ ഓട്ടോമാറ്റിക് വിൽപ്പന സഹായി. ഇത് {shop} ആണോ? ഇപ്പോൾ സംസാരിക്കാമോ?
@@ -263,6 +270,7 @@ language('Malayalam', """
 {name} നീക്കി.
 മലയാളത്തിൽ സംസാരിക്കാം.
 ഓരോന്നായി പറയാം. ആദ്യം ഉൽപ്പന്നം, അളവ്, എണ്ണം പറയൂ.
+ഞങ്ങളുടെ രേഖകൾ പ്രകാരം നിങ്ങളുടെ അവസാന ഓർഡർ {days} ദിവസം മുമ്പ്: {items}.
 """)
 language('Bengali', """
 নমস্কার, আমি মারিকোর স্বয়ংক্রিয় বিক্রয় সহকারী। এটি কি {shop}? এখন কথা বলা যাবে?
@@ -295,6 +303,7 @@ language('Bengali', """
 {name} সরিয়েছি।
 বাংলায় কথা বলি।
 একটি করে বলুন। আগে পণ্যের নাম, মাপ ও সংখ্যা বলুন।
+আমাদের রেকর্ডে আপনার শেষ অর্ডার {days} দিন আগে: {items}।
 """)
 language('Odia', """
 ନମସ୍କାର, ମୁଁ ମାରିକୋର ସ୍ୱୟଂଚାଳିତ ବିକ୍ରୟ ସହାୟକ। ଏହା {shop} କି? ଏବେ କଥା ହେବାକୁ ସମୟ ଅଛି କି?
@@ -327,6 +336,7 @@ language('Odia', """
 {name} ହଟାଇ ଦେଇଛି।
 ଓଡ଼ିଆରେ କଥା ହେବା।
 ଗୋଟିଏ ପରେ ଗୋଟିଏ କୁହନ୍ତୁ। ପ୍ରଥମେ ନାମ, ଆକାର ଓ ସଂଖ୍ୟା କୁହନ୍ତୁ।
+ଆମ ରେକର୍ଡ ଅନୁସାରେ ଆପଣଙ୍କ ଶେଷ ଅର୍ଡର {days} ଦିନ ପୂର୍ବରୁ: {items}।
 """)
 language('Assamese', """
 নমস্কাৰ, মই মাৰিকোৰ স্বয়ংক্ৰিয় বিক্ৰী সহায়ক। এইখন {shop} নে? এতিয়া কথা পাতিব পাৰিবনে?
@@ -359,4 +369,5 @@ language('Assamese', """
 {name} আঁতৰালোঁ।
 অসমীয়াত কথা পাতোঁ।
 এটাকৈ কওক। প্ৰথমে নাম, আকাৰ আৰু সংখ্যা কওক।
+আমাৰ ৰেকৰ্ড অনুসৰি আপোনাৰ শেহতীয়া অৰ্ডাৰ {days} দিন আগৰ: {items}।
 """)

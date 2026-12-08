@@ -68,6 +68,26 @@ class DemoReplays(RetailerCall):
         self.assertEqual(self.call['language'], 'Hindi')
         self.basket({})
 
+    def test_discount_request_is_logged_and_keeps_the_open_quantity(self):
+        self.identify()
+        self.turn('Parachute coconut oil 500 ml')
+        self.basket({})
+        reply = self.turn('koi discount milega?')
+        self.assertIn('Parachute Coconut Oil 500 ml', reply, 'The open quantity question must be asked again')
+        self.assertEqual(self.tasks(), [('discount', 'koi discount milega?')])
+        self.turn('8')
+        self.basket({'P001': 8})
+
+    def test_complaint_during_cross_sell_repeats_the_offer(self):
+        self.identify()
+        self.turn('Parachute coconut oil 500 ml ke 8')
+        offered = self.call['offered']
+        self.assertIsNotNone(offered)
+        reply = self.turn('pichhle order mein maal kam aaya tha')
+        self.assertIn(offered['name'], reply, 'The pending offer must be repeated, not dropped')
+        self.turn('nahi')
+        self.confirm({'P001': 8}, 'haan')
+
 
 class TradeUp(RetailerCall):
     def setUp(self):
