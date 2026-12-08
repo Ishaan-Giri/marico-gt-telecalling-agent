@@ -64,11 +64,11 @@ Notes on the AI cost:
 
 **How to read it.** In the low case, the agent costs about 70% less per order than human telecallers. In the high case, it costs about 20% less. The biggest variables are speech recognition and telephony rates, so vendor quotes in the first stage of E settle most of the range. The model leaves out the platform build and the running team. Those are fixed costs that shrink per order as volume grows.
 
-**Revenue side.** Assume 1,000 connected calls with a 15% cross-sell acceptance rate. That gives 150 accepted offers worth about ₹1.8 lakh at billing price. Those 1,000 calls cost ₹5,600–₹15,200 to make. Even at a fraction of the assumed acceptance rate, the cross-sell alone covers the cost of the calls.
+**Revenue side.** Assume 1,000 connected calls with a 15% cross-sell acceptance rate. That gives 150 accepted offers worth about ₹1.81 lakh at billing price (150 × the mean offer of ₹1,209). That is billing value, not profit. The 1,000 calls cost ₹5,600–₹15,200, so the cross-sell covers them only if Marico’s incremental contribution margin on those billings is at least **3.1%–8.4%** (₹5,600 ÷ ₹1.81 lakh to ₹15,200 ÷ ₹1.81 lakh). Two conditions apply. The accepted offers must be incremental: units the retailer would have bought anyway through a salesman add nothing. And the platform build and running team, left out above, come on top. Whether the calls pay for themselves is therefore a pilot measurement: incremental billing and margin in called outlets against a matched control group (E, stage 2), not a conclusion of this model.
 
 ## What the prototype already shows
 
-These are measured in the 150 automated conversation tests, not projected:
+These are measured in the 159 automated conversation tests, not projected:
 
 - **No order without an explicit confirmation of the latest read-back.** That includes retailer interruptions, corrections, language switches and side questions, in English, Hindi and Hinglish.
 - **No line accepted beyond the distributor's stock.** Two calls competing for the last units produce exactly one order.

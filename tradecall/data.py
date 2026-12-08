@@ -83,7 +83,9 @@ class Catalog:
             if sku in cart or stocks.get(sku, 0) < int(p['MOQ_Units']):
                 return 0
             if 'trade-up' in hint and 'P002' in cart and sku == 'P001':
-                return 4
+                # Only when stock covers at least the same volume: a trade-up must never shrink the order.
+                needed = math.ceil(cart['P002'] * size_ml(self.products['P002']) / size_ml(self.products['P001']))
+                return 4 if stocks.get('P001', 0) >= needed else 0
             if p['Brand'] not in brands and any(x in hint and x in label(p).lower() for x in ('saffola oats','saffola gold','livon','set wet')):
                 return 3
             if p['Brand'] not in brands and sku in self.history[rid]:
@@ -97,7 +99,7 @@ class Catalog:
                 if value == 4:
                     # A trade-up replaces the 200 ml line, so offer at least the same volume in 500 ml packs.
                     litres = cart['P002'] * size_ml(self.products['P002'])
-                    entry = {**entry, 'qty': min(stocks['P001'], math.ceil(litres / size_ml(self.products['P001'])))}
+                    entry = {**entry, 'qty': math.ceil(litres / size_ml(self.products['P001']))}
                 return [{**entry, 'basis': 'history' if sku in self.history[rid] else 'preference', 'trade_up':value==4}]
         return []
 

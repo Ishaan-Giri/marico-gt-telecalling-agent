@@ -80,7 +80,7 @@ GO_AHEAD=re.compile(r"\b(?:laga|lagao|lagado|lagwa|kar|karo|kardo|kijiye|kariye|
 # word that is not approval, so none of them places an order.
 APPROVAL=set(' '.join(YES+CONFIRM).split())|set("""
 yes yeah yep ok okay sure fine alright all right correct that's thats that is it its it's this the my order please
-place go ahead confirm confirmed book proceed done perfect good great absolutely exactly sir madam and you can i
+place go ahead confirm confirmed book proceed done perfect good great absolutely exactly sir madam and
 thank thanks now
 haan han haa haanji hanji ji sahi hai theek thik bilkul accha acha achha achcha laga lagao lagado do dijiye kar karo
 kardo kariye kijiye pakka final yahi ye yeh wala wali sab ekdam chalo chaliye abhi aap de dedo bhej bhejo bhejdo ka
@@ -97,6 +97,42 @@ DEFER=re.compile(r"\b(?:owner|partner|boss|malik|maalik|seth|sethji|papa|bhaiya|
 # "Mera order kya hai?", "what's my order": read the draft back. Kept out of the phrase index on purpose.
 ORDER_QUERY=re.compile(r"(?:mera|mere|my|मेरा|मेरे)\s+(?:order|ऑर्डर)\b.*(?:kya|क्या|what)|what(?:'s|s| is| did i)\s+(?:my\s+)?order"
                        r"|read (?:my|the) order|(?:order|ऑर्डर)\s+(?:kya|क्या|batao|bataiye|बताओ|बताइए|बता\s+दो)")
+
+
+# A question about confirming is not a confirmation: "Can you confirm", "Can I confirm", "Confirm?".
+# Speech transcripts often drop the "?", so the opening words count as much as the mark.
+QUESTION_FORM=re.compile(r"\?|^\s*(?:can|could|shall|should|will|would|may|do|does|did|is|are|am|kya|क्या)\b",re.I)
+
+
+# "This is not Modern Kirana Store", "main dusra trader hoon": the listener is not the outlet, whatever else they say.
+NOT_THIS_SHOP=re.compile(r"\b(?:not (?:the|a|this|that|my)? ?(?:shop|store|outlet|owner)|wrong (?:shop|store|number|person)|"
+                         r"different (?:shop|store|person)|dusr[aei]|doosr[aei]|galat|another (?:shop|store))\b|दूसर[ाीे]|गलत")
+NEGATION=re.compile(r"\b(?:not|isn't|isnt|aren't|nahi|nahin|nai)\b|नहीं|नही")
+
+
+def denies_shop(t,shop):
+    """An explicit denial that this is the named outlet, even after "yes, I can hear you"."""
+    if NOT_THIS_SHOP.search(t):
+        return True
+    names=[w for w in re.findall(r'[a-z]+',shop.lower()) if len(w)>2]
+    return bool(NEGATION.search(t)) and any(re.search(rf'\b{w}\b',t) for w in names)
+
+
+# What is on the retailer's shelf, not what to send: "I only have 4 packs left", "4 parachute bache hain".
+SHELF=re.compile(r"\b(?:left|remaining|in stock|on (?:the |my )?shelf|bache|bacha|bachi|baki|baaki|pade|pada|padi|"
+                 r"only have|i have|we have|i've got|got only|mere paas|hamare paas|humare paas|stock (?:mein|me|hai))\b"
+                 r"|बचे|बचा|बची|बाकी|पड़े|पड़ा|मेरे पास|हमारे पास|स्टॉक में")
+SHELF_END=re.compile(r"\b(?:left|remaining|bache hain|bacha hai|bachi hai|baki hai|baaki hai|pade hain)\b|बचे हैं|बचा है|बची है|बाकी है|पड़े हैं")
+LINKS=('of','ka','ke','ki','का','के','की','wala','wale','wali')
+
+
+def rejected_number(norm):
+    """"Not 7 packs", "not 7 packs of Parachute 500 ml", "parachute 7 nahi": a number turned down, none given."""
+    m=REJECTED.fullmatch(norm)
+    if m:
+        return m
+    bare=' '.join(w for w in PACK.sub(' ',norm).split() if w not in TERMS and w not in LINKS)
+    return REJECTED.fullmatch(bare) if bare!=norm else None
 
 
 def words_of(t):
@@ -235,9 +271,9 @@ class Desk:
             from .model import canonical
             action=self.model(self.cat,ask.context) if self.model else None
             phrase=canonical(self.cat,action) if action else None
-            return self.attempt(cid,text,version,token,confidence,phrase or '',started=started)
+            return self.attempt(cid,text,version,token,confidence,phrase or '',started=started,proposal=action if phrase else None)
 
-    def attempt(self,cid,text,version,token,confidence,phrase,plan=None,started=None):
+    def attempt(self,cid,text,version,token,confidence,phrase,plan=None,started=None,proposal=None):
         with connect(self.path) as db:
             db.execute('BEGIN IMMEDIATE')
             s=self.state(db,cid)
@@ -259,7 +295,20 @@ class Desk:
             elif phrase:
                 last=db.execute('SELECT COALESCE(MAX(id),0) FROM tasks').fetchone()[0]
                 s['via_model']=phrase
-                reply=self.respond(db,s,phrase,None,heard=text.strip())
+                checked=proposal
+                if proposal and proposal.get('action') in ('order','remove','question'):
+                    # The fallback is held to the same rule as model-first: product and quantity must come
+                    # from the retailer's words or the open question, never from the model alone.
+                    from .model import canonical
+                    checked=self.supported(s,copy.deepcopy(proposal),text.strip())
+                    phrase=canonical(self.cat,checked) if checked and checked['action']!='clarify' else None
+                if checked and checked.get('action')=='clarify':
+                    reply=self.clarify(db,s,checked)
+                elif phrase:
+                    reply=self.respond(db,s,phrase,None,heard=text.strip())
+                else:
+                    s.pop('via_model',None)
+                    reply=self.respond(db,s,text.strip(),confidence)  # unsupported: the rules' own reply
                 s.pop('via_model',None)
                 s.pop('gave_up',None)
                 # Follow-up tasks keep the retailer's own words, with the model's reading after them.
@@ -384,13 +433,17 @@ class Desk:
         s.update(phase='shopping',pending=[],offered=None)
         return say(s,'need')
 
-    def history_offer(self,s,sku):
-        """Offer the outlet's last quantity of one SKU, naming both, for "same as last time"."""
+    def history_offer(self,db,s,sku):
+        """Offer the outlet's last quantity of one SKU, naming both, for "same as last time".
+
+        Stock is checked before suggesting: never offer more than the distributor holds (R004 bought 12
+        Saffola Active last time; 6 are available, so 6 are offered)."""
         h=self.cat.history[s['retailer']].get(sku)
-        if not h:
+        available=self.stock(db,s,sku)
+        if not h or available==0:
             return None
         last=int(h['Last_Order_Quantity_Units'])
-        return dict(sku=sku,name=label(self.cat.products[sku]),qty=last,last=last,days=int(h['Days_Since_Last_Order']),trade_up=False)
+        return dict(sku=sku,name=label(self.cat.products[sku]),qty=min(last,available),last=last,days=int(h['Days_Since_Last_Order']),trade_up=False)
 
     def same_as_last(self,db,s,raw):
         """Read back what "the same as last time" would mean and ask, rather than add it."""
@@ -401,7 +454,9 @@ class Desk:
             sku=s['pending'][0]
         else:
             sku=None
-        offer=self.history_offer(s,sku) if sku else None
+        offer=self.history_offer(db,s,sku) if sku else None
+        if sku and not offer and self.cat.history[s['retailer']].get(sku):
+            return self.validate(db,s,sku,1)  # bought before, out of stock now: say so and offer what is in stock
         if offer:
             s.update(phase='suggestion',offered=offer,pending=[sku])
             return say(s,'history',**offer)
@@ -412,7 +467,9 @@ class Desk:
         days=min(int(h['Days_Since_Last_Order']) for h in rows.values())
         latest=sorted(k for k,h in rows.items() if int(h['Days_Since_Last_Order'])==days)
         if len(latest)==1:
-            offer=self.history_offer(s,latest[0])
+            offer=self.history_offer(db,s,latest[0])
+            if not offer:
+                return self.validate(db,s,latest[0],1)
             s.update(phase='suggestion',offered=offer,pending=latest)
             return say(s,'history',**offer)
         s.update(phase='repeat',offered=None,pending=latest)
@@ -449,6 +506,42 @@ class Desk:
         # Answer first, then let the order part end the turn with its own question.
         return ' '.join(answers+[self.respond(db,s,' '.join(rest),confidence,nested=True)])
 
+    def shelf(self,db,s,raw,confidence):
+        """Record a shelf count without touching the basket; then ask what to send.
+
+        "I only have 4 packs of Parachute 500 ml left" is stock on the shelf, not an order for 4. Any order
+        said in the same breath ("4 bache hain, 10 bhej do") is handled after the shelf count."""
+        segments=[x for x in re.split(r'\s*[,;.।]\s*|\s+(?:but|lekin|par|and|aur|लेकिन|और|पर)\s+',raw) if x.strip()]
+        parts=[]
+        for x in segments:
+            m=SHELF_END.search(clean(x))
+            tail=clean(x)[m.end():] if m else ''
+            parts+= [clean(x)[:m.end()],tail] if m and re.search(r'\d',normalize(tail)) else [x]
+        counted=[x for x in parts if SHELF.search(clean(x)) and re.search(r'\d',PACK.sub(' ',normalize(x)))]
+        if not counted:
+            return None
+        rest=' '.join(x for x in parts if x not in counted).strip()
+        prior=s['pending'] or list(s['cart']) or ([s['offered']['sku']] if s['offered'] else [])
+        notes,sku=[],None
+        for x in counted:
+            norm=normalize(x)
+            qty=int(re.findall(r'\d+',PACK.sub(' ',norm))[0])
+            ids,_,named=ground(norm,self.cat.products,prior)
+            if not named and len(prior)==1:
+                ids=prior
+            if len(ids)==1:
+                sku=ids[0]
+                s.setdefault('shelf_stock',{})[sku]=qty
+                notes.append(say(s,'shelf',qty=qty,name=label(self.cat.products[sku])))
+        s['confirmable']=False  # the read-back, if any, is no longer the latest thing said
+        if sku:
+            s.update(phase='quantity',pending=[sku],offered=None)
+        if rest and (re.search(r'\d',normalize(rest)) or set(re.findall('[a-z]+',normalize(rest)))&TERMS):
+            return ' '.join(notes+[self.respond(db,s,rest,confidence,nested=True)])
+        if sku:
+            return ' '.join(notes+[say(s,'quantity',name=label(self.cat.products[sku]))])
+        return ' '.join(notes+[self.resume(s)]) if notes else self.resume(s)
+
     def plannable(self,s,text,confidence):
         """Model-first asks the model, except where the application must decide alone."""
         t=clean(text)
@@ -482,7 +575,15 @@ class Desk:
             bought=[k for k in family if k in rows]
             size_word=(SMALL.search(norm) and sku==min(family,key=lambda k:volume(self.cat.products[k]))) or \
                       (LARGE.search(norm) and sku==max(family,key=lambda k:volume(self.cat.products[k])))
-            if not (ids==[sku] or sku in known or len(family)==1 or size_word or bought==[sku]):
+            mentioned=bool(terms(sku)&set(re.findall('[a-z]+',norm)))
+            # A product word the rules do not know ("nariyal tel wala 500 ka 10"): the model may translate it
+            # only when the retailer also said this pack's size and the quantity.
+            evidenced=item.get('qty') in numbers and int(Decimal(p['Pack_Size'].split()[0])) in numbers
+            sibling=any(k in known for k in family)  # "the smaller one" while another pack of it is open
+            if not (ids==[sku] or sku in known or evidenced or size_word and (mentioned or sibling)
+                    or mentioned and (len(family)==1 or bought==[sku])):
+                if not mentioned and not ids and not sibling:
+                    return None  # nothing in the words points at this product: the model alone chose it
                 if action['action']=='remove':
                     return None
                 return {'action':'clarify','kind':'pack','items':[{'sku':k} for k in family]}
@@ -571,7 +672,7 @@ class Desk:
             if self.blocked(db,s['retailer']):
                 return self.close(db,s,'opt_out','stop')
         intent=INDEX.predict(t)
-        if REJECTED.fullmatch(normalize(raw)):
+        if rejected_number(normalize(raw)):
             intent=None  # "7 nahi chahiye" turns down a number, not the order: handled below
         if s['phase']=='review' and s['cart'] and intent not in ('complaint','cancel','stop','wrong','human') and defers(raw):
             # "I'll confirm once the owner approves": nothing is placed. The draft stays open; a later yes
@@ -581,6 +682,14 @@ class Desk:
                 return self.close(db,s,'callback','callback',raw+' | Confirmation deferred; draft not placed: '+draft)
             s.update(confirmable=False,pending=[],offered=None)
             return say(s,'held')
+        if s['verified'] and s['phase'] not in ('identity','closed'):
+            shelf=self.shelf(db,s,raw,confidence)
+            if shelf is not None:
+                return shelf
+        if s['phase']=='review' and s['cart'] and QUESTION_FORM.search(raw) and (agreement(t)[0] or any(contains(t,c) for c in CONFIRM)) \
+                and not re.search(r'\d',normalize(raw)) and not set(re.findall('[a-z]+',normalize(raw)))&TERMS:
+            # "Can you confirm?" asks; it does not approve. Read the order back and ask again.
+            return self.review(s)
         if s['phase']=='review' and not s.get('via_model') and not agreement(t)[0] and confirms_read_back(raw):
             # "Haan sahi hai, laga do order" right after the read-back: explicit, so it binds like "yes".
             return self.commit(db,s) if s.get('confirmable',True) else self.review(s)
@@ -666,6 +775,9 @@ class Desk:
             # "haan bataiye, parachute ka stock kam hai": an affirmative opening counts as consent.
             affirm=t in YES or bool(re.fullmatch(r"yes[, ]+(?:i am|this is|i'm|speaking|i have time|now is fine|go ahead|that.s right).*",t)) \
                 or (bool(words) and (words[0] in YES or ' '.join(words[:2]) in YES) and not refused)
+            if denies_shop(t,self.cat.retailers[s['retailer']]['Retailer_Name']):
+                # Never disclose the outlet's purchases to someone who says this is not the outlet.
+                return self.close(db,s,'wrong_contact','wrong',raw)
             if no or (refused and not affirm):
                 return self.offer_callback(s) if not s.get('callback_offered') else self.close(db,s,'declined','bye')
             if not affirm:
@@ -697,12 +809,16 @@ class Desk:
             return say(s,'switched')+' '+self.resume(s)
         if SAME.search(t) and not re.search(r'\d',normalize(raw)):
             return self.same_as_last(db,s,raw)
-        rejected=REJECTED.fullmatch(normalize(raw))
+        rejected=rejected_number(normalize(raw))
         if rejected and s['verified']:
             # "Not 7 packs", "7 nahi chahiye" reject a number without giving one: change nothing and ask.
             number=int(rejected.group(1) or rejected.group(2))
             matching=[k for k,q in s['cart'].items() if q==number]
-            line=s['pending'][:1] or (matching if len(matching)==1 else []) or (list(s['cart']) if len(s['cart'])==1 else [])
+            ids,_,named=ground(normalize(raw),self.cat.products,list(s['cart']))
+            named_line=[k for k in ids if k in s['cart']] if named else []
+            line=(named_line if len(named_line)==1 else []) or s['pending'][:1] or (matching if len(matching)==1 else []) \
+                or (list(s['cart']) if len(s['cart'])==1 else [])
+            s['confirmable']=False
             if line:
                 s.update(phase='quantity',pending=line,offered=None)
                 return say(s,'quantity',name=label(self.cat.products[line[0]]))
@@ -736,12 +852,13 @@ class Desk:
                 return self.after_edit(db,s,s['cart']!=before)
             if phase=='repeat' and s['pending'] and not confirm_only:
                 rows=self.cat.history[s['retailer']]
-                for sku in s['pending']:
-                    err=self.validate(db,s,sku,int(rows[sku]['Last_Order_Quantity_Units']))
-                    if err:
-                        return err
+                # Repeat within stock: each line capped at what the distributor holds; the read-back shows it.
+                wanted={sku:min(int(rows[sku]['Last_Order_Quantity_Units']),self.stock(db,s,sku)) for sku in s['pending']}
+                wanted={k:q for k,q in wanted.items() if q>0}
+                if not wanted:
+                    return self.validate(db,s,s['pending'][0],1)
                 before=dict(s['cart'])
-                s['cart'].update({sku:int(rows[sku]['Last_Order_Quantity_Units']) for sku in s['pending']})
+                s['cart'].update(wanted)
                 return self.after_edit(db,s,s['cart']!=before)
             if phase=='quantity' and s['pending']:
                 return self.resume(s)  # "Haan" is not a number: ask the open quantity again.

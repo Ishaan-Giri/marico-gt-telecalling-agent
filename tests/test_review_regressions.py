@@ -782,3 +782,84 @@ class SpokenReadBack(RetailerCall):
         reply = self.turn('I have a complaint, the last delivery was damaged')
         self.assertNotIn('×', reply)
         self.assertRegex(reply, r'\d+ packs? of ')
+
+
+class NinthDecemberAudit(RetailerCall):
+    """Independent audit, 9 December: each failed before the fix."""
+
+    def six_packs_read_back(self):
+        self.identify()
+        self.turn('Parachute 500 ml 6 packs')
+        self.turn('no')
+        self.readback({'P001': 6})
+
+    def test_a_question_about_confirming_is_not_a_confirmation(self):
+        for words in ('Can you confirm', 'Can I confirm', 'Confirm?', 'can you confirm it', 'kya confirm kar doon'):
+            with self.subTest(words=words):
+                self.call = self.desk.start('R003')
+                self.six_packs_read_back()
+                self.turn(words)
+                self.assertIsNone(self.call['outcome'])
+                self.readback({'P001': 6})
+
+    def test_hearing_the_agent_does_not_override_denying_the_shop(self):
+        for words in ('Yes, I can hear you, but this is not Modern Kirana Store',
+                      'haan ji, lekin ye Modern Kirana nahi hai', 'जी नहीं, मैं दूसरा ट्रेडर हूँ।'):
+            with self.subTest(words=words):
+                self.call = self.desk.start('R002')
+                reply = self.turn(words, final=True)
+                self.assertEqual(self.call['outcome'], 'wrong_contact')
+                self.assertFalse(self.call['verified'])
+                self.assertNotIn('पैक', reply)  # nothing about the outlet's purchases is disclosed
+
+    def test_a_shelf_count_is_recorded_not_ordered(self):
+        self.six_packs_read_back()
+        reply = self.turn('I only have 4 packs of Parachute 500 ml left')
+        self.basket({'P001': 6})
+        self.assertEqual(self.call['shelf_stock'], {'P001': 4})
+        self.assertIn('Parachute Coconut Oil 500 ml के कितने पैक', reply)
+        self.turn('8')
+        self.readback({'P001': 8})
+
+    def test_a_shelf_count_and_an_order_in_one_breath(self):
+        self.six_packs_read_back()
+        self.turn('मेरे पास पैराशूट 500 ml के 4 पैक बचे हैं, 10 भेज दो')
+        self.assertEqual(self.call['shelf_stock'], {'P001': 4})
+        self.readback({'P001': 10})
+
+    def test_not_seven_packs_with_the_product_named_changes_nothing(self):
+        self.six_packs_read_back()
+        self.turn('Not 7 packs of Parachute 500 ml')
+        self.basket({'P001': 6})
+        self.assertEqual(self.call['phase'], 'quantity')
+
+    def test_same_as_last_time_is_offered_within_stock(self):
+        self.call = self.desk.start('R004')   # bought 12 Saffola Active; the distributor holds 6
+        self.identify()
+        self.turn('no')
+        reply = self.turn('saffola active same as last time')
+        self.assertEqual(self.call['offered']['qty'], 6)
+        self.assertIn('6 पैक', reply)
+
+    def test_no_trade_up_that_shrinks_the_order(self):
+        self.call = self.desk.start('R022')   # 35 × 200 ml = 7 L needs 14 × 500 ml; 11 in stock
+        self.identify()
+        self.turn('no')
+        self.turn('P002 35 packs')
+        self.assertFalse((self.call['offered'] or {}).get('trade_up'))
+
+    def test_the_fallback_cannot_add_a_product_nobody_mentioned(self):
+        self.identify()
+        self.turn('no')
+        self.desk.model = lambda catalog, context: {'action': 'order', 'items': [{'sku': 'P020', 'qty': 3, 'boxes': False}]}
+        self.turn('Can you sort out something for my shelves')
+        self.basket({})
+
+    def test_product_requests_in_assamese_malayalam_and_odia(self):
+        for words in ('পেৰাচুট 500 ml ৰ 3 টা পেক দিয়ক', 'പാരച്ചൂട്ട് 500 എം‌എൽ 3 പായ്ക്ക്', 'ପାରାଚୁଟ ୫୦୦ ମିଲି ୩ଟି ପ୍ୟାକ୍'):
+            with self.subTest(words=words):
+                self.call = self.desk.start('R002')
+                self.identify()
+                self.turn('नहीं')
+                self.turn(words)
+                self.basket({'P001': 3})

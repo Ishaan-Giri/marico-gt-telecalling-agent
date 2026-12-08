@@ -37,13 +37,15 @@ This averages two estimates: what the outlet bought last time, and what it typic
 - raised to at least the minimum order quantity, and
 - capped at the distributor’s available stock.
 
+“Same as last time” offers the last quantity only up to the distributor’s stock: R004 bought 12 Saffola Active last time, the distributor holds 6, so the agent offers 6 (naming both numbers). A product out of stock is not offered at all; the agent says so and offers another pack of it if one is in stock.
+
 The retailer’s own number always wins. The agent never pushes beyond stock and never guesses box or carton sizes: it asks for the number of individual packs, because the workbook gives no pack-per-box conversion. Vague amounts (“a few more than last time”) get a request for an exact number.
 
 ## When to cross-sell
 
 **Implemented.** The agent makes **at most one** optional offer per call. The offer comes after the retailer’s first order line is in the basket, so the retailer’s own need is handled first. The offer must be in stock. The first rule that applies, in this priority order, decides it:
 
-1. **Trade-up.** The outlet is tagged “Parachute 200 ml to 500 ml trade-up” and has just ordered the 200 ml pack. The agent suggests replacing it with 500 ml packs of at least the same volume (10 × 200 ml becomes 4 × 500 ml).
+1. **Trade-up.** The outlet is tagged “Parachute 200 ml to 500 ml trade-up” and has just ordered the 200 ml pack. The agent suggests replacing it with 500 ml packs of at least the same volume (10 × 200 ml becomes 4 × 500 ml). If the distributor cannot supply that volume in 500 ml packs, no trade-up is offered: a trade-up never shrinks the order (35 × 200 ml = 7 L would need 14 × 500 ml; with 11 in stock the agent skips it and moves to the next rule).
 2. **Workbook cross-sell tag.** The outlet’s tag names a product (Saffola Gold, Saffola Oats, Livon or Set Wet) from a brand not yet in the basket.
 3. **Purchase history.** Another brand the outlet has bought before and has not yet ordered today.
 
@@ -59,13 +61,15 @@ If the retailer declines, or says “confirm” or “that’s all”, the agent
 | Request for an extra discount or scheme | Quotes only the listed billing price, says a representative can discuss terms, and returns to the open question; no discount is applied | Discount task with the retailer’s words |
 | Refuses the order (“kuch nahi chahiye”, “not interested”) | Offers one callback. A yes or a time (“9:45”, “kal shaam”) records it; a second refusal ends the call | Callback task if accepted; otherwise nothing |
 | Cancels the whole order (“cancel the entire order”, “no order today”, “पूरा ऑर्डर कैंसिल”) | Clears the draft, says nothing will be placed, offers one callback. “Cancel it and call me tomorrow” records the callback at once. “Don’t cancel” / “cancel mat karo” changes nothing and reads the draft back | No order; callback task if accepted, without the cancelled draft |
-| Rejects a number without giving one (“not 7 packs”, “7 nahi chahiye”, “I don’t want 7”) | Changes nothing and asks for the quantity. “Not 7 packs, 8 packs” and “nahi, 8 kar do” correct to 8 | None |
+| Rejects a number without giving one (“not 7 packs”, “not 7 packs of Parachute 500 ml”, “7 nahi chahiye”, “I don’t want 7”) | Changes nothing and asks for the quantity. “Not 7 packs, 8 packs” and “nahi, 8 kar do” correct to 8 | None |
 | Asks a question in the same breath as a yes, during a read-back (“Is Livon 50 ml in stock? Yes”) | Answers the question, then reads the order back again. The yes was said before the answer, so it cannot place the order | None |
 | Refuses a callback (“please do not book a callback yet”, “no callback please”) | Ends politely without a task | Nothing |
 | Speech the agent could not make out, during a read-back | Asks again. The read-back can no longer be confirmed: a later “yes” gets a fresh read-back, not an order | None |
 | Busy, or asks to be called later | Ends politely | Callback task with the retailer’s words (including any time they gave) and any draft basket. Turning those words into a scheduled slot is proposed for production. |
 | “Don’t call again”, “don’t call me”, “मुझे कॉल मत करो” | Ends and blocks the outlet from future calls. “Don’t call me now, call me tomorrow” is about this call only: a callback, not an opt-out | Opt-out |
-| Wrong number or not the retailer | Ends without mentioning purchase history | Nothing about the outlet is disclosed |
+| Wrong number or not the retailer, even after “yes, I can hear you” (“…but this is not Modern Kirana Store”, “मैं दूसरा ट्रेडर हूँ”) | Ends without mentioning purchase history: a denial of the shop outranks any yes in the same turn | Nothing about the outlet is disclosed |
+| Says what is left on the shelf (“I only have 4 packs left”, “4 parachute bache hain”) | Records the shelf count without changing the basket, says it back, and asks how many to send. An order in the same breath (“4 bache hain, 10 bhej do”) is then taken | Shelf count kept with the call |
+| Asks about confirming instead of confirming (“Can you confirm?”, “Can I confirm”, “kya confirm kar doon”) | Reads the order back and asks again; nothing is placed | Nothing |
 | Stocked up but mentions a competitor’s promotion | Ends without creating an order | Market insight task |
 
 ## Worked example: R002, Modern Kirana Store, Lucknow

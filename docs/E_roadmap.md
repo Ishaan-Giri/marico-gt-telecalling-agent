@@ -10,7 +10,7 @@ The principle stays the same at every stage. Understanding the retailer can beco
 |---|---|
 | End-to-end call in the browser: verification, recommendation, order capture, read-back, confirmation, distributor JSON | Real phone calls (the calls are simulated) |
 | 11 languages, with romanised Hindi (Hinglish) and code-mixing | Accuracy of speech recognition in shops, which hasn't been measured |
-| 150 automated conversation tests, including all 19 workbook scenarios, 10 interruption cases in three language varieties, more than 48 wordings from internal and independent reviews, and lines from live calls. A language-model fallback for unparsed turns, scored on 12 held-out conversations: 4 of 12 fully correct against 2 for rules alone, no wrong orders | Most held-out calls still do not end in the expected order; a larger held-out set is needed to see why without overfitting to these 12 |
+| 159 automated conversation tests, including all 19 workbook scenarios, 10 interruption cases in three language varieties, more than 48 wordings from internal and independent reviews, and lines from live calls. A language-model fallback for unparsed turns, scored on 12 held-out conversations: 4 of 12 fully correct against 2 for rules alone, no wrong orders | Most held-out calls still do not end in the expected order; a larger held-out set is needed to see why without overfitting to these 12 |
 | Optional Sarvam speech-to-text and voices, hands-free turn-taking, with automatic fallback to the free path (tested against a stand-in API) | Sarvam accuracy and delay measured on real shop audio |
 | Stock, duplicate-order and confirmation safeguards | Live stock and prices from a distributor system |
 | Follow-up tasks for callbacks, complaints, discount requests and handoffs | Scheduling callbacks at the time the retailer asked for |
@@ -68,7 +68,17 @@ The principle stays the same at every stage. Understanding the retailer can beco
 - **Protect the database.** Orders, stock deductions and tasks are written in short transactions keyed by distributor. Stock is checked at confirmation as well as at each line, as in the prototype.
 - **Degrade safely.** If the language model is unavailable, the rules still run. If speech recognition confidence is low, the agent asks again and never guesses. If the DMS is unreachable, orders queue and are retried, and the distributor sees each order exactly once.
 
-**Coverage.** 500,000 calls a day for 26 calling days is 1.3 crore calls a month. At the workbook's average of 2.2 orders per outlet per month, that covers about 60 lakh outlets once per purchase cycle.
+**Coverage.** “500,000 a day” here means connected calls, the basis of the cost model in D and the load above. Attempts, retries, connections, orders and unique outlets are different numbers. The rates below are planning assumptions to be replaced with stage 1–2 pilot data.
+
+| Measure | Per day | Per month (26 calling days) | Assumption |
+|---|---|---|---|
+| Connected calls | 5,00,000 | 1.3 crore | Design capacity |
+| Dial attempts needed | about 8.3 lakh | about 2.2 crore | 60% of attempts connect |
+| Of which retries (no answer, busy, callback) | about 2.5 lakh | about 65 lakh | 30% of attempts are retries |
+| Orders | 1.5–2 lakh | 39–52 lakh | 30–40% of connected calls order |
+| Unique outlets reached once per purchase cycle | n/a | about 53 lakh | 10% of connected calls are callbacks or repeats; each outlet is called 2.2 times a month, the workbook’s average order frequency |
+
+Unanswered attempts ring for about 30 seconds and use no speech, so they add dialler and telephony capacity but little to the speech load. The peak of 5,000 simultaneous calls counts connected calls only.
 
 ## Production cost estimate
 
