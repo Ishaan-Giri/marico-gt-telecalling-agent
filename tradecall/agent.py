@@ -347,6 +347,8 @@ class Desk:
             if self.blocked(db,s['retailer']):
                 return self.close(db,s,'opt_out','stop')
         intent=INDEX.predict(t)
+        if intent=='decline' and t in NO and s['phase'] in ('suggestion','cross','alternative','repeat'):
+            intent=None  # "नहीं चाहिए" to one suggested product declines that product, not the call
         if intent=='complaint' and s['verified']:
             # Log it for a person, then carry on with the order the retailer was placing.
             last=self.last_order(s)
@@ -362,8 +364,14 @@ class Desk:
             return self.review(s)
         if intent=='decline' and not s.get('callback_offered'):
             return self.offer_callback(s)
-        if intent in ('stop','wrong','callback','complaint','human','insight','decline'):
-            kind,key={'stop':('opt_out','stop'),'wrong':('wrong_contact','wrong'),'decline':('declined','bye')}.get(intent,(intent,intent))
+        if intent=='browse' and s['verified']:
+            # "Aur kya-kya hai?": name what this outlet usually buys that is in stock, then ask.
+            skip=set(s['cart'])|({s['offered']['sku']} if s['offered'] else set())
+            names=[o['name'] for o in self.cat.offers(db,s['retailer']) if o['sku'] not in skip][:4]
+            s.update(phase='shopping',pending=[],offered=None)
+            return (say(s,'options',items=', '.join(names))+' ' if names else '')+say(s,'need')
+        if intent in ('stop','wrong','callback','complaint','human','insight','decline','end'):
+            kind,key={'stop':('opt_out','stop'),'wrong':('wrong_contact','wrong'),'decline':('declined','bye'),'end':('declined','bye')}.get(intent,(intent,intent))
             detail=raw
             if intent in ('callback','human') and s['cart']:
                 # Whoever follows up should see the order the retailer had started.

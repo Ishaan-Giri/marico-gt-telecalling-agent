@@ -27,6 +27,7 @@ def tone_wav(frames=2205, rate=22050):
 class FakeSarvam(BaseHTTPRequestHandler):
     seen = []
     status = 200
+    silent = False  # imitate Sarvam inventing a key term for near-silent audio
 
     def log_message(self, *args):
         pass
@@ -38,7 +39,10 @@ class FakeSarvam(BaseHTTPRequestHandler):
             code = 403 if FakeSarvam.status == 200 else FakeSarvam.status
             payload = {'error': {'message': 'nope', 'code': 'invalid_api_key_error'}}
         elif self.path == '/speech-to-text':
-            code, payload = 200, {'request_id': 'r1', 'transcript': 'Parachute 500 ml ke 6 pack', 'language_code': 'hi-IN'}
+            text = 'Parachute 500 ml ke 6 pack'
+            if FakeSarvam.silent:
+                text = 'Set Wet.' if b'name="keyterms"' in body else ''
+            code, payload = 200, {'request_id': 'r1', 'transcript': text, 'language_code': 'hi-IN'}
         else:
             code, payload = 200, {'request_id': 'r2', 'audios': [base64.b64encode(tone_wav()).decode()] * 2}
         data = json.dumps(payload).encode()
@@ -64,6 +68,7 @@ class SarvamCase(unittest.TestCase):
     def setUp(self):
         FakeSarvam.seen.clear()
         FakeSarvam.status = 200
+        FakeSarvam.silent = False
         patches = [mock.patch.object(sarvam, 'API', self.base),
                    mock.patch.dict(os.environ, {'SARVAM_API_KEY': 'test-key'})]
         for p in patches:
@@ -88,6 +93,18 @@ class Client(SarvamCase):
         for field in (b'name="model"\r\n\r\nsaaras:v4', b'name="mode"\r\n\r\ntranscribe',
                       b'name="language_code"\r\n\r\nunknown', b'name="keyterms"', b'filename="turn.wav"', b'RIFF'):
             self.assertIn(field, body)
+
+    def test_brand_only_transcript_of_silence_is_dropped(self):
+        FakeSarvam.silent = True
+        self.assertEqual(sarvam.transcribe(b'\0\0' * 16000, 'hi-IN'), ('', 'hi-IN'))
+        self.assertEqual(len(FakeSarvam.seen), 2)               # checked again without key terms
+        self.assertNotIn(b'name="keyterms"', FakeSarvam.seen[1][2])
+
+    def test_real_speech_is_transcribed_once(self):
+        sarvam.transcribe(b'\0\0' * 16000, 'hi-IN')
+        self.assertEqual(len(FakeSarvam.seen), 1)
+        self.assertTrue(sarvam.only_brands('Parachute.'))
+        self.assertFalse(sarvam.only_brands('Parachute 500 ml'))
 
     def test_odia_uses_sarvam_code_and_assamese_has_no_voice(self):
         self.assertTrue(sarvam.speaks('or-IN'))

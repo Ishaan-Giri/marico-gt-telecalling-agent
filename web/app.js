@@ -75,7 +75,9 @@ async function speak(thenListen=false){
  stopRecognition();stopAudio();
  const generation=speechGeneration, msg=call.transcript.at(-1);
  let done=false;
- const finish=()=>{if(done||generation!==speechGeneration)return;done=true;clearTimeout(fallback);document.querySelector('.studio').classList.remove('speaking');if(thenListen&&voiceLoop&&active())listen();};
+ const finish=()=>{if(done||generation!==speechGeneration)return;done=true;clearTimeout(fallback);document.querySelector('.studio').classList.remove('speaking');
+  // Let the room echo of the agent's last words die away before the microphone opens.
+  if(thenListen&&voiceLoop&&active())setTimeout(()=>{if(generation===speechGeneration&&voiceLoop&&active())listen();},400);};
  // Some Linux voices never fire onend; start listening once the reply should have finished.
  const fallback=setTimeout(finish,2500+msg.text.length*110);
  document.querySelector('.studio').classList.add('speaking');
@@ -170,7 +172,7 @@ async function sarvamListen(){
  if(!active()||page!=='desk'){stream.getTracks().forEach(t=>t.stop());return;}
  const ctx=new AudioContext(),rate=ctx.sampleRate,source=ctx.createMediaStreamSource(stream),input=ctx.createScriptProcessor(4096,1,1);
  const mute=ctx.createGain();mute.gain.value=0;source.connect(input);input.connect(mute);mute.connect(ctx.destination);
- const chunks=[],pre=[];let length=0,ended=false,noise=null,heard=false,quiet=0,waited=0;
+ const chunks=[],pre=[],calib=[];let length=0,ended=false,noise=0,heard=false,quiet=0,waited=0,run=0;
  const chunkSec=4096/rate;
  const cleanUp=()=>{ended=true;input.onaudioprocess=null;source.disconnect();input.disconnect();mute.disconnect();stream.getTracks().forEach(t=>t.stop());ctx.close();capture=null;micLabel('Microphone');};
  const finish=async()=>{
@@ -187,11 +189,15 @@ async function sarvamListen(){
  input.onaudioprocess=e=>{
   if(ended)return;
   const x=new Float32Array(e.inputBuffer.getChannelData(0));let sum=0;for(const v of x)sum+=v*v;const rms=Math.sqrt(sum/x.length);
-  if(noise===null){noise=Math.min(rms,0.01);return;}
-  const threshold=Math.max(0.012,noise*3);
+  // Noise floor: the quietest of the first three frames, so an echo of the agent's voice does not set it.
+  if(calib.length<3){calib.push(rms);if(calib.length===3)noise=Math.min(...calib);return;}
+  const threshold=Math.max(0.015,noise*3);
   if(!heard){
-   pre.push(x);if(pre.length>4)pre.shift();noise=0.95*noise+0.05*rms;waited+=chunkSec;
-   if(rms>threshold){heard=true;for(const p of pre){chunks.push(p);length+=p.length;}voiceMsg('Hearing you…');}
+   pre.push(x);if(pre.length>6)pre.shift();waited+=chunkSec;
+   run=rms>threshold?run+1:0;
+   if(!run)noise=0.95*noise+0.05*rms;
+   // About a quarter-second of sustained sound starts a turn: a click, a breath or an echo tail does not.
+   if(run>=3){heard=true;for(const p of pre){chunks.push(p);length+=p.length;}voiceMsg('Hearing you…');}
    else if(waited>10)finish();
    return;
   }

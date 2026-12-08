@@ -12,6 +12,7 @@ import base64
 import io
 import json
 import os
+import re
 import urllib.error
 import urllib.request
 import uuid
@@ -72,16 +73,35 @@ def pcm_to_wav(pcm, rate=16000):
     return out.getvalue()
 
 
+def only_brands(text):
+    """True when a transcript is nothing but brand names ("Set Wet.", "Parachute")."""
+    words = re.sub(r'[^\w\s]', ' ', text.casefold()).split()
+    brands = {w for term in KEYTERMS for w in term.casefold().split()}
+    return bool(words) and all(w in brands for w in words)
+
+
 def transcribe(pcm, locale):
-    """16 kHz mono 16-bit PCM -> (transcript, detected language code or None)."""
+    """16 kHz mono 16-bit PCM -> (transcript, detected language code or None).
+
+    Brand names are sent as key terms so Sarvam spells them right. On near-silent audio
+    the same prompt makes Sarvam invent one (1.5 s of silence came back as "Set Wet."),
+    so a brand-only transcript is checked again without key terms and dropped if empty."""
+    text, lang = _transcribe(pcm, locale, KEYTERMS)
+    if only_brands(text) and not _transcribe(pcm, locale, None)[0]:
+        return '', lang
+    return text, lang
+
+
+def _transcribe(pcm, locale, keyterms):
     if not available():
         raise SpeechError('SARVAM_API_KEY is not set.')
     fields = {
         'model': os.environ.get('SARVAM_STT_MODEL', 'saaras:v4'),
         'mode': os.environ.get('SARVAM_STT_MODE', 'transcribe'),
         'language_code': os.environ.get('SARVAM_STT_LANGUAGE', 'unknown'),
-        'keyterms': json.dumps(KEYTERMS),
     }
+    if keyterms:
+        fields['keyterms'] = json.dumps(keyterms)
     if fields['language_code'] == 'call':
         fields['language_code'] = code(locale)
     boundary = uuid.uuid4().hex

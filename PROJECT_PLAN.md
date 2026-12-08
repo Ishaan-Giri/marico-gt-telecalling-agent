@@ -140,6 +140,15 @@ The held-out set is being kept from the developer: `retailer-holdout-v1.json` is
      - **Missed Hindi.** “जी चाहिए” was not taken as a yes. Sarvam writes Hindi in Devanagari, so the surprise scenarios were replayed in Devanagari, and the missing forms were added: चाहिए/भेज दो as yes, कन्फर्म, इंसान से बात, रेट, बिज़ी, कॉल कर लेना and “आपका नाम” (answered with the intro).
      - The listener's noise floor no longer starts from a loud first frame.
      - Tests: 116 (8 for streaming against a local websocket stand-in, 7 for Devanagari).
+   - **Third live session (8 Dec, about 20:15).** Twice a retailer turn appeared that the user had not said: “Parachute.” and “नमस्ते, मैं।”.
+     - **Cause, confirmed by test:** with brand names sent as key terms, Sarvam transcribed 1.5 s of pure silence as “Set Wet.”; without them it returned nothing.
+     - **Fixes:** a transcript that is only brand names is checked again without key terms and dropped if empty (verified live: silence now returns nothing). The listener needs about 0.25 s of sustained sound to start a turn, sets its noise floor from the quietest of its first frames, and opens the microphone 0.4 s after the agent stops speaking.
+     - **Conversation fixes from the same call:**
+       - “नहीं चाहिए” to one suggested product declines that product, not the whole call.
+       - “और क्या-क्या है?” lists the outlet's usual in-stock products.
+       - “फोन काट दीजिए” ends the call.
+       - “कल बात करते हैं” is a callback.
+     - Tests: 122.
    - **Still to run by voice:** a quantity correction on R002 (“make it 20, not 15” / “15 ki jagah 20”), and a Hindi-to-English switch followed by a refusal and a callback.
 2. ~~Fix the wrong-result and early-ending cases in the rules.~~ Done; see above.
 3. Optionally, a key-gated language-model understanding layer that proposes structured actions, which the rule engine validates. It would be measured on a held-out set of unscripted turns written before tuning.

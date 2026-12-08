@@ -239,3 +239,35 @@ class SarvamDevanagari(RetailerCall):
     def test_name_question_is_answered(self):
         self.identify()
         self.assertIn(HI['intro'], self.turn('आपका नाम क्या है?'))
+
+
+class SecondLiveSession(RetailerCall):
+    """Lines from the user's live voice call on 8 December evening."""
+
+    def test_nahi_chahiye_to_a_suggestion_moves_on_without_ending(self):
+        self.identify()
+        self.assertEqual(self.turn('नहीं चाहिए।'), HI['need'])
+        self.assertEqual(self.call['phase'], 'shopping')
+
+    def test_what_else_do_you_have_lists_usual_products_in_stock(self):
+        self.identify()
+        self.turn('Parachute 500 ml के 6 पैक भेज दो।')
+        reply = self.turn('नहीं चाहिए, आपके पास और क्या-क्या सामान है?')
+        self.assertIn('Parachute Advansed Aloe Vera 200 ml', reply)   # R002 buys it and it is in stock
+        self.assertNotIn('Saffola Active 1 litre', reply)             # the offer just declined
+        self.assertTrue(reply.endswith(HI['need']), reply)
+        self.basket({'P001': 6})
+
+    def test_hang_up_ends_the_call_without_an_order(self):
+        self.identify()
+        self.turn('Parachute 500 ml के 6 पैक भेज दो।')
+        self.turn('जाने दीजिए, फोन काट दीजिए।', final=True)
+        self.assertEqual(self.call['outcome'], 'declined')
+        self.assertEqual(self.orders(), [])
+
+    def test_lets_talk_tomorrow_is_a_callback_with_the_draft(self):
+        self.identify()
+        self.turn('Parachute 500 ml के 6 पैक भेज दो।')
+        self.turn('कल कल बात करते हैं।', final=True)
+        self.assertEqual(self.call['outcome'], 'callback')
+        self.assertIn('Draft: Parachute Coconut Oil 500 ml × 6', self.tasks()[0][1])
