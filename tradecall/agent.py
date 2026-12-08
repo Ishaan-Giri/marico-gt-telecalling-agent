@@ -316,6 +316,11 @@ class Desk:
             return self.close(db,s,kind,key,detail if intent in ('callback','complaint','human','insight') else None)
         if intent=='repeat':
             return self.unsure(db,s)
+        if intent=='whoami':
+            # "Aap kaun?" deserves an answer, then the question the retailer still owes.
+            if s['phase']=='identity':
+                return say(s,'intro')+' '+say(s,'verify',shop=self.cat.retailers[s['retailer']]['Retailer_Name'])
+            return say(s,'intro')+' '+self.resume(s)
         yes,confirm_only=agreement(t)
         no=t in NO
         explicit_lang=any(contains(t,a) for a in LANG_NAMES)
@@ -356,6 +361,8 @@ class Desk:
         phase=s['phase']
         carried=s.pop('asking',None) if phase=='disambiguate' else None
         s.pop('asking',None)
+        carried_qty=s.pop('carry_qty',None) if phase=='disambiguate' else None
+        s.pop('carry_qty',None)
         if yes:
             s['unclear']=0
             if phase=='review':
@@ -422,6 +429,9 @@ class Desk:
             ask=intent if intent in QUESTIONS else carried
             if len(ids)>1:
                 s.update(phase='disambiguate',pending=ids,offered=None)
+                given=quantity(remainder) if not PACK.search(remainder) else None
+                if given:
+                    s['carry_qty']=int(given)  # "Make it 15" -> "which pack?" -> "P009" means 15 of P009.
                 if ask:
                     s['asking']=ask  # "Price of Livon?" -> "50 ml" should still get a price.
                 return say(s,'ambiguous',items=', '.join(label(self.cat.products[k]) for k in ids))
@@ -457,6 +467,8 @@ class Desk:
             if correction:
                 remainder = remainder[:correction.start()] + correction[1] + remainder[correction.end():]
             qty=quantity(remainder)
+            if qty is None and phase=='disambiguate':
+                qty=carried_qty
             volume = PACK.search(remainder)
             if volume:
                 pack_size, unit=p['Pack_Size'].split()

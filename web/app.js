@@ -73,7 +73,10 @@ async function speak(thenListen=false){
  if(!call)return;
  stopRecognition();stopAudio();
  const generation=speechGeneration, msg=call.transcript.at(-1);
- const finish=()=>{if(generation!==speechGeneration)return;document.querySelector('.studio').classList.remove('speaking');if(thenListen&&voiceLoop&&active())beginBrowser();};
+ let done=false;
+ const finish=()=>{if(done||generation!==speechGeneration)return;done=true;clearTimeout(fallback);document.querySelector('.studio').classList.remove('speaking');if(thenListen&&voiceLoop&&active())beginBrowser();};
+ // Some Linux voices never fire onend; start listening once the reply should have finished.
+ const fallback=setTimeout(finish,2500+msg.text.length*110);
  document.querySelector('.studio').classList.add('speaking');
  const synth=window.speechSynthesis;
  const voice=synth?.getVoices().find(v=>v.lang.split(/[-_]/)[0]===call.locale.split('-')[0]);
@@ -85,7 +88,7 @@ async function speak(thenListen=false){
    const response=await fetch('/api/playback',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({call:call.id})});
    if(!response.ok)throw Error('Playback unavailable');
    const blob=await response.blob();if(generation!==speechGeneration)return;const url=URL.createObjectURL(blob);
-   const audio=new Audio(url);playback=audio;audio.onended=()=>{URL.revokeObjectURL(url);finish();};await audio.play();
+   const audio=new Audio(url);playback=audio;clearTimeout(fallback);audio.onended=()=>{URL.revokeObjectURL(url);finish();};await audio.play();
   }else{voiceMsg('Read the agent’s message above. Audio playback is unavailable.');finish();}
  }catch{if(generation!==speechGeneration)return;voiceMsg('Playback unavailable. Use Replay or read the transcript.');finish();}
 }
@@ -95,7 +98,11 @@ function beginBrowser(){
  const r=new Recognition(); recognition=r;r.lang=call.locale;r.interimResults=false;r.continuous=false;
  micLabel('Stop listening');voiceMsg('Listening in '+call.language+'…');
  r.onresult=e=>{const a=e.results[0][0];recognition=null;micLabel('Microphone');voiceMsg('');sendTurn(a.transcript,a.confidence>0?a.confidence:null,true);};
- r.onerror=e=>{recognition=null;voiceLoop=false;micLabel('Microphone');voiceMsg('Microphone '+e.error+'. Type a reply'+(info.local_speech?' or choose Local English.':'.'));};
+ r.onerror=e=>{recognition=null;micLabel('Microphone');
+  if(e.error==='no-speech'&&voiceLoop&&active()){voiceMsg('I didn’t hear anything. Listening again…');setTimeout(()=>{if(voiceLoop&&active())beginBrowser();},300);return;}
+  voiceLoop=false;
+  const why={'not-allowed':'Microphone permission is blocked. Allow it from the icon in Chrome’s address bar, then press Microphone.','service-not-allowed':'Chrome’s speech service is blocked on this browser.','audio-capture':'No microphone was found. Check the input device in system sound settings.','network':'Chrome’s online speech service could not be reached. It needs internet and is not available in every Chrome build.','language-not-supported':'Chrome cannot recognise '+call.language+' speech.','aborted':'Listening stopped.'}[e.error]||('Microphone error: '+e.error+'.');
+  voiceMsg(why+' Type a reply'+(info.local_speech?', or choose Local English.':'.'));};
  r.onend=()=>{if(recognition===r){recognition=null;voiceLoop=false;micLabel('Microphone');voiceMsg('Listening stopped. Press Microphone to try again.');}};
  try{r.start();}catch{recognition=null;voiceLoop=false;micLabel('Microphone');voiceMsg('Could not start the microphone. Type a reply.');}
 }
@@ -136,7 +143,9 @@ async function start(){
  if(busy)return;
  if(active()){stopVoice();busy=true;render();try{call=await api('calls/'+call.id+'/end',{});voiceMsg('');}finally{busy=false;render();}return;}
  stopVoice();busy=true;render();
- try{call=await api('calls',{retailer:chosen().Retailer_ID});sessionStorage.setItem('tradevoice-call',call.id);voiceMsg('Use the microphone or type a retailer reply.');speak();}
+ try{call=await api('calls',{retailer:chosen().Retailer_ID});sessionStorage.setItem('tradevoice-call',call.id);
+  voiceLoop=$('mode').value==='browser'&&!!Recognition;
+  voiceMsg(voiceLoop?'The agent will listen after its greeting. You can also type a reply.':'Use the microphone or type a retailer reply.');speak(voiceLoop);}
  catch(e){notice(e.message);}finally{busy=false;render();}
 }
 async function catalog(){const dist=$('distributor').value;const response=await api('stock?distributor='+encodeURIComponent(dist));if(dist!==$('distributor').value)return;stock=response;drawCatalog();}

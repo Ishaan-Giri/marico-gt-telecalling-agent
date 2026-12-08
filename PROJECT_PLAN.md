@@ -24,10 +24,10 @@ Results after the 8 December conversation fixes and the surprise-scenario rehear
 | [Interruption cases I1–I10](tests/test_interruptions.py), English | 10 | 0 | Was 4 of 10. |
 | Same cases, Devanagari Hindi | 10 | 0 | Was 3 of 10. |
 | Same cases, Hinglish | 10 | 0 | Was 1 of 10. |
-| [Demo replays](tests/test_demo.py) | 13 | 0 | Hindi six-pack order, the brief’s dialogue (two versions), relevant small-bottle clarification, price question that survives a pack clarification, Hindi kept through one English question, mid-order callback that records the draft, discount request logged without losing the open quantity, complaint during a cross-sell, accepting an offer by brand name, “Yes, confirm”, price question during a cross-sell, and negated-number corrections in three languages. |
+| [Demo replays](tests/test_demo.py) | 15 | 0 | Hindi six-pack order, the brief’s dialogue (two versions), relevant small-bottle clarification, price question that survives a pack clarification, Hindi kept through one English question, mid-order callback that records the draft, discount request logged without losing the open quantity, complaint during a cross-sell, accepting an offer by brand name, “Yes, confirm”, price question during a cross-sell, negated-number corrections in three languages, “who are you?” answered, and a quantity kept through a which-pack question. |
 | [Order controls](tests/test_demo.py) | 3 | 0 | Verified the calling window and suppression, idempotent confirmation, and two concurrent calls competing for the last available stock. |
 | [Trade-up](tests/test_demo.py) | 1 | 0 | Accepting the 200 ml to 500 ml trade-up keeps at least the ordered volume. |
-| **Total** | **66** | **0** | **66 independently runnable text scenarios.** |
+| **Total** | **68** | **0** | **68 independently runnable text scenarios.** |
 
 These scripts were visible while the fixes were made, so they show the agent meets its stated behaviour, not how it handles wordings nobody has tried. The held-out evaluation that would measure that is deferred to the roadmap.
 
@@ -82,9 +82,9 @@ Agreed on 8 December. The free-tier model evaluation and the held-out conversati
 | 8 Dec | Put the project under git (local only). | Done |
 | 8 Dec | Fix conversation failures in order: I4, I5, I1/I7, then I2/I6 and the remaining Hindi and Hinglish gaps. Rerun the full suite after each fix and update the baseline table. | Done: 59 of 59 |
 | 8 Dec | Write B (architecture) and C (business logic). | Done: [B](docs/B_architecture.md), [C](docs/C_business_logic.md). Also fixed a trade-up bug found while documenting C (10 × 200 ml became 1 × 500 ml); 60 of 60 tests pass. |
-| 9 Dec morning | Live microphone check in Chrome, one Hindi and one English call (needs the user at the machine). Fix what breaks. | Open: needs the user. Done without a microphone on 8 Dec: a full Hindi call driven through the browser UI in headless Chrome (no script errors, order download link works), the full HTTP API path, and server voice playback. |
+| 9 Dec morning | Live microphone check in Chrome, one Hindi and one English call (needs the user at the machine). Fix what breaks. | First user test on 8 Dec evening: five calls ended with no retailer turn because Start call did not begin listening, “app kon h?” was not answered, and “Make it 15” lost its quantity at the which-pack question. All three fixed; Start call now greets, then listens, and microphone errors are explained. Repeat the live check. Done without a microphone on 8 Dec: a full Hindi call driven through the browser UI in headless Chrome (no script errors, order download link works), the full HTTP API path, and server voice playback. |
 | 9 Dec | Write D (business impact) and E (roadmap and scale to 500,000 outlets a day). | Done early (8 Dec): [D](docs/D_business_impact.md), [E](docs/E_roadmap.md). |
-| 9 Dec | README, demo script, combined PDF, final test run and plan update. | Done early (8 Dec): [README](README.md), [demo run sheet](docs/demo_script.md), [business-case.pdf](docs/business-case.pdf) (rebuild with `python3 docs/build_pdf.py`), 66 of 66 tests. Rerun after the microphone check. |
+| 9 Dec | README, demo script, combined PDF, final test run and plan update. | Done early (8 Dec): [README](README.md), [demo run sheet](docs/demo_script.md), [business-case.pdf](docs/business-case.pdf) (rebuild with `python3 docs/build_pdf.py`), 68 of 68 tests. Rerun after the microphone check. |
 
 ## Stages and next decisions
 
@@ -102,7 +102,7 @@ Agreed on 8 December. The free-tier model evaluation and the held-out conversati
 
 - **The order is protected.** “Confirm” at the optional offer no longer changes R002’s ₹1,056 draft. It moves straight to the read-back.
 - **The conversation is preserved.** Complaints, price questions and language switches now return to the retailer’s open request instead of replacing it.
-- **Measure before adding a runtime model (roadmap).** Label turns with their intents, SKU, pack, quantity, intended basket change and expected follow-up. Keep paraphrases of the same dialogue together when splitting development and evaluation data. Hold out independently written conversations from rule and prompt tuning. Compare completed tasks, lost requests, unintended basket changes and spoken response delay under the same conditions. The current 66 scripts are visible to developers and supply a regression baseline.
+- **Measure before adding a runtime model (roadmap).** Label turns with their intents, SKU, pack, quantity, intended basket change and expected follow-up. Keep paraphrases of the same dialogue together when splitting development and evaluation data. Hold out independently written conversations from rule and prompt tuning. Compare completed tasks, lost requests, unintended basket changes and spoken response delay under the same conditions. The current 68 scripts are visible to developers and supply a regression baseline.
 - **Rehearse with a microphone.** Listen for mistranscribed brands, pack sizes and quantities. Record transcript errors separately from interpretation failures and have the reviewer rate whether each reply answered the retailer naturally. The text results above measure neither speech accuracy nor retailer experience.
 
 ## Delivery boundaries

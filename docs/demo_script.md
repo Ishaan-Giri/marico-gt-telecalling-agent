@@ -102,5 +102,5 @@ The workbook gives no pack-per-box figure, so guessing would risk a wrong order.
 ## Questions the panel may ask
 
 - **Where's the AI?** The agent interprets free speech in 11 languages, including Hinglish numbers, sizes and corrections. It ranks products from purchase history and picks one cross-sell per call. Prices, stock and order commitment stay deterministic on purpose, so the agent can never invent a price or place an unconfirmed order. E explains where a language model fits in production and how it would be evaluated first.
-- **How do you know it works?** `python -B -m unittest discover -s tests -v` runs 66 conversation tests in 3 seconds, including all 19 workbook scenarios.
+- **How do you know it works?** `python -B -m unittest discover -s tests -v` runs 68 conversation tests in about 6 seconds, including all 19 workbook scenarios.
 - **What does it cost?** ₹0 for the demo. D and E estimate ₹4–13 per 3-minute call in production, against about ₹19.50 for a human telecaller.

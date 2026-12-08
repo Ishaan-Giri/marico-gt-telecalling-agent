@@ -29,7 +29,7 @@ To start fresh, stop the server and delete `.runtime/desk.sqlite3*`. That restor
 python -B -m unittest discover -s tests -v
 ```
 
-66 conversation tests run in about 3 seconds against a fresh copy of the workbook. No microphone or network is needed. They cover:
+68 conversation tests run in about 6 seconds against a fresh copy of the workbook. No microphone or network is needed. They cover:
 
 - **The workbook's 19 call scenarios** (CS01–CS19).
 - **Ten interruption cases in English, Devanagari Hindi and Hinglish.** The retailer interrupts, corrects, declines or asks a side question, and the basket and the open question must survive (I1–I10).

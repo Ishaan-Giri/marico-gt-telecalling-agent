@@ -123,6 +123,26 @@ class DemoReplays(RetailerCall):
                 self.turn(words)
                 self.confirm({'P001': 12}, 'haan')
 
+    def test_who_are_you_is_answered_before_verification_continues(self):
+        reply = self.turn('app kon h?')
+        self.assertIn('मारिको', reply)
+        self.assertIn('Modern Kirana Store', reply, 'The identity question must be asked again')
+        self.assertFalse(self.call['verified'])
+        self.identify('haan')
+        reply = self.turn('aap kaun bol rahe ho?')
+        self.assertIn('मारिको', reply)
+        self.assertIn(self.call['offered']['name'], reply, 'The open recommendation must be repeated')
+
+    def test_quantity_survives_the_which_pack_question(self):
+        self.identify()
+        self.turn('Parachute 500 ml ke 6 pack')
+        self.turn('haan')
+        self.basket({'P001': 6, 'P008': 3})
+        self.turn('Make it 5')
+        self.assertEqual(self.call['phase'], 'disambiguate')
+        self.turn('P008')
+        self.confirm({'P001': 6, 'P008': 5}, 'haan')
+
 
 class TradeUp(RetailerCall):
     def setUp(self):

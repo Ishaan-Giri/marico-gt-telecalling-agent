@@ -10,7 +10,7 @@ The principle stays the same at every stage. Understanding the retailer can beco
 |---|---|
 | End-to-end call in the browser: verification, recommendation, order capture, read-back, confirmation, distributor JSON | Real phone calls (the calls are simulated) |
 | 11 languages, with romanised Hindi (Hinglish) and code-mixing | Accuracy of speech recognition in shops, which hasn't been measured |
-| 66 automated conversation tests, including all 19 workbook scenarios and 10 interruption cases in three language varieties | How the agent handles wordings nobody has tried yet (no held-out test set) |
+| 68 automated conversation tests, including all 19 workbook scenarios and 10 interruption cases in three language varieties | How the agent handles wordings nobody has tried yet (no held-out test set) |
 | Stock, duplicate-order and confirmation safeguards | Live stock and prices from a distributor system |
 | Follow-up tasks for callbacks, complaints, discount requests and handoffs | Scheduling callbacks at the time the retailer asked for |
 
