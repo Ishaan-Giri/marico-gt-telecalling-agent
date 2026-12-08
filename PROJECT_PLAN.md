@@ -128,7 +128,11 @@ The held-out set is being kept from the developer: `retailer-holdout-v1.json` is
 
 **Remaining for 9 December:**
 
-1. Live Sarvam voice check by the user.
+1. Live Sarvam voice check by the user. **Passed (8 Dec, 19:48):**
+   - A full Hindi voice call to R024 (Balaji Mart) placed order GT-03B3AE74E990 (₹1,632). Sarvam transcribed every turn, including numbers.
+   - A request above stock (18 asked, 17 available) was refused, then corrected to 17. The cross-sell was declined and the read-back confirmed.
+   - **Gap found:** on a Telugu outlet (R033) the retailer spoke Hindi and the agent stayed in Telugu. Today only a named language or two English sentences switch the call; the language Sarvam detects is not used.
+   - **Still to run by voice:** a quantity correction on R002 (“make it 20, not 15” / “15 ki jagah 20”), and a Hindi-to-English switch followed by a refusal and a callback.
 2. ~~Fix the wrong-result and early-ending cases in the rules.~~ Done; see above.
 3. Optionally, a key-gated language-model understanding layer that proposes structured actions, which the rule engine validates. It would be measured on a held-out set of unscripted turns written before tuning.
 4. Update B–E, rebuild the PDF, rehearse all six surprise scenarios by voice, and record a backup demo video.
