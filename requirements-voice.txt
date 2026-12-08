@@ -1,0 +1,2 @@
+# Optional local English microphone transcription. The core runs on Python's standard library.
+pocketsphinx==5.0.4

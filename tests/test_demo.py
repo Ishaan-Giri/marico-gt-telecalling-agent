@@ -1,0 +1,93 @@
+"""Cases improvised in the demo review plus distributor transaction checks."""
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+
+from tests.call_case import RetailerCall
+from tradecall.agent import Problem
+
+
+class DemoReplays(RetailerCall):
+    def test_simple_hindi_order(self):
+        self.identify()
+        self.turn('पैराशूट ५०० मिली के छह पैक')
+        self.basket({'P001': 6})
+        self.turn('नहीं')
+        self.confirm({'P001': 6}, 'पक्का')
+
+    def test_brief_dialogue_adapted_to_callable_outlet(self):
+        # R001 in the illustration is suppressed. R002 has enough D001
+        # inventory for the illustration's two oil sizes and ten litres.
+        self.turn('haan bataiye, parachute ka stock thoda kam hai')
+        self.assertTrue(self.call['verified'], 'Affirmative answer and stock need share one turn')
+        self.basket({})
+        self.turn('Parachute coconut oil 500 ml ke 15 aur 200 ml ke 10 de dijiye')
+        self.basket({'P001': 15, 'P002': 10})
+        self.turn('Saffola Gold 10 litre bhi bhej dena')
+        self.basket({'P001': 15, 'P002': 10, 'P006': 10})
+        self.turn('order ka total batao')
+        self.confirm({'P001': 15, 'P002': 10, 'P006': 10}, 'haan confirm kar dijiye')
+
+    def test_small_bottle_clarification_is_relevant(self):
+        self.identify()
+        reply = self.turn('Parachute small bottle')
+        self.basket({})
+        self.assertNotRegex(reply.lower(), r'1 litre|hair cream',
+                            'Clarify the small oil bottle without unrelated forms or large sizes')
+
+    def test_price_question_survives_pack_clarification(self):
+        self.identify()
+        self.turn('what is the price of Livon')
+        self.basket({})
+        reply = self.turn('50 ml')
+        self.assertIn('84', reply, 'Livon 50 ml should be quoted at its billing price')
+        self.basket({})
+
+    def test_one_english_question_keeps_hindi_preference(self):
+        self.identify()
+        self.turn('what is the price of Livon')
+        self.assertEqual(self.call['language'], 'Hindi')
+        self.basket({})
+
+
+class OrderControls(RetailerCall):
+    def test_suppressed_and_outside_window(self):
+        for rid, clock in [('R001', None), ('R002', '16:59'), ('R002', '19:00')]:
+            with self.subTest(retailer=rid, clock=clock), self.assertRaises(Problem) as error:
+                self.desk.start(rid, clock)
+            self.assertEqual(error.exception.status, 409)
+
+    def test_retried_confirmation_debits_stock_once(self):
+        self.identify()
+        self.turn('Parachute 500 ml, six packs')
+        self.turn('Review order')
+        self.readback({'P001': 6})
+        args = (self.call['id'], 'confirm', self.call['version'], 'same-confirmation')
+        first = self.desk.turn(*args)
+        retry = self.desk.turn(*args)
+        self.assertEqual(first, retry)
+        self.assertEqual(len(self.orders()), 1)
+        self.assertEqual(first['order']['order_value_inr'], 1056)
+        stock = self.rows("SELECT units FROM stock WHERE distributor='D001' AND sku='P001'")[0][0]
+        self.assertEqual(stock, self.initial_stock['P001'] - 6)
+
+    def test_competing_calls_for_last_stock(self):
+        available = self.initial_stock['P001']
+        ready = []
+        for _ in range(2):
+            self.identify()
+            self.turn(f'Parachute 500 ml, {available} packs')
+            self.turn('Review order')
+            self.readback({'P001': available})
+            ready.append(self.call)
+            if len(ready)==1:
+                self.call = self.desk.start('R002')
+        start = Barrier(2)
+        def place(call):
+            start.wait(timeout=5)
+            return self.desk.turn(call['id'], 'confirm', call['version'], 'last-stock')
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(place, ready))
+        self.assertEqual(sum(bool(result['order']) for result in results), 1)
+        self.assertEqual(len(self.rows('SELECT id FROM orders')), 1)
+        self.assertEqual(self.rows("SELECT units FROM stock WHERE distributor='D001' AND sku='P001'")[0][0], 0)

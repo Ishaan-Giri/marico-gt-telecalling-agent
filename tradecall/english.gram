@@ -1,0 +1,11 @@
+#JSGF V1.0;
+grammar trade;
+public <turn> = [please] (<control> | <order> | <query> | <issue>) [please];
+<control> = yes | yes please | yes speaking | no | no thanks | no order today | speak english | confirm [the order] | review [the order] | place the order | that is all | not interested;
+<number> = one | two | three | four | five | six | seven | eight | nine | ten | eleven | twelve | thirteen | fourteen | fifteen | sixteen | seventeen | eighteen | nineteen | twenty | thirty | forty | fifty | a dozen | half a dozen;
+<pack> = two hundred millilitres | five hundred millilitres | fifty millilitres | one hundred millilitres | one liter | five liters | one kilogram | five hundred grams;
+<sku> = parachute [coconut oil | jasmine | aloe vera | hair cream] | saffola (gold | oats | active | honey | peanut butter | masala oats) | livon [serum] | set wet (hair gel | deodorant) | nihar [coconut oil];
+<unit> = packs | pieces | boxes | bottles | liters;
+<order> = [send | add | give me | i want] <number> [<unit>] [of] [<sku> [<pack>]] | [send | add] <sku> [<pack>] [<number> [<unit>]] | make it <number> | remove <sku> [<pack>];
+<query> = what is the price of <sku> [<pack>] | do you have <sku> [<pack>] | which pack sizes | can i get a discount;
+<issue> = [please] call me back [tomorrow | after five] | call me tomorrow | i am busy | wrong number | do not call again | i have a complaint | i need a representative | the last order was wrong;

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#102e30"><title>Tradevoice · Marico General Trade</title>
+<link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/app.css"><script src="/app.js" defer></script>
+</head>
+<body>
+<aside class="rail">
+ <div class="brand"><img width="36" height="36" src="/favicon.svg" alt=""><div>Tradevoice<small>Marico General Trade</small></div></div>
+ <nav aria-label="Workspace">
+ <button data-page="desk" class="active"><i data-icon="headphones"></i>Call desk</button>
+ <button data-page="catalog"><i data-icon="grid"></i>Product catalogue</button>
+ <button data-page="orders"><i data-icon="receipt"></i>Order register</button>
+ <button data-page="tasks"><i data-icon="clock"></i>Follow-ups</button>
+ <button data-page="scenarios"><i data-icon="cards"></i>Scenario testing</button>
+ </nav>
+ <div class="rail-foot"><span class="dot"></span> Simulation environment</div>
+</aside>
+<main>
+<header class="top"><span id="crumb">Workspace <b>/</b> Call desk</span><a href="/business-case.pdf" target="_blank">Project brief <i data-icon="external"></i></a></header>
+<section class="page" id="desk">
+ <div class="heading"><div><div class="overline">SALES OPERATIONS</div><h1>Retailer call desk</h1><p>Run a retailer conversation from first contact to confirmed order.</p></div></div>
+ <div class="metrics">
+ <div><i data-icon="store"></i><span>Callable outlets<strong id="mRetail">—</strong></span></div>
+ <div><i data-icon="boxes"></i><span>Distributor networks<strong id="mDist">—</strong></span></div>
+ <div><i data-icon="receipt"></i><span>Confirmed orders<strong id="mOrders">—</strong></span></div>
+ </div>
+ <div class="workspace">
+ <div class="left">
+  <article class="studio">
+   <div class="studio-head"><span><i data-icon="radio"></i> Voice session</span><span class="status"><b></b><span id="studioStatus">Standby</span></span></div>
+   <div class="signal" aria-hidden="true"><div id="wave"></div></div>
+   <div class="studio-bottom"><div><h2 id="callTitle">Ready to call</h2><p id="callSub">Select an outlet to begin.</p></div><button id="start" class="call-btn"><i data-icon="phone"></i> Start call</button></div>
+  </article>
+  <article class="panel conversation">
+   <div class="panel-head"><h2><i data-icon="chat"></i> Conversation</h2><span id="turnCount"></span></div>
+   <div id="transcript" aria-live="polite" aria-relevant="additions"></div>
+   <div class="compose">
+    <div id="hints"></div>
+    <form id="replyForm"><label class="sr-only" for="reply">Retailer reply</label><input id="reply" maxlength="1200" autocomplete="off" placeholder="Type the retailer’s reply…" disabled><button id="send" aria-label="Send reply" disabled><i data-icon="send"></i></button></form>
+    <div class="audio-controls"><button id="mic" disabled><i data-icon="mic"></i><span>Microphone</span></button><button id="play" disabled><i data-icon="volume"></i>Replay</button><label for="mode" class="sr-only">Voice input mode</label><select id="mode"><option value="browser">Browser voice</option><option value="local">Local English</option></select></div>
+    <div id="voiceMessage" role="status"></div>
+   </div>
+  </article>
+ </div>
+ <div class="right">
+  <article class="panel context"><div class="panel-head"><h2><i data-icon="store"></i> Retailer context</h2></div><div class="pad">
+   <label for="retailer">Select outlet</label><select id="retailer"></select>
+   <div id="retailerDetails"></div>
+  </div></article>
+  <article class="panel basket"><div class="panel-head"><h2><i data-icon="basket"></i> Order basket</h2><span id="basketCount">0 lines</span></div><div id="basket"></div></article>
+ </div>
+ </div>
+</section>
+<section class="page" id="catalog" hidden><div class="overline">SALES OPERATIONS</div><h1>Product catalogue</h1><p class="lede">Pack sizes, billing prices and remaining stock by distributor.</p><div class="panel"><div class="filters"><input id="productSearch" aria-label="Search products" placeholder="Search a product, brand or SKU"><select id="distributor" aria-label="Distributor"></select></div><div id="catalogTable" class="scroll-x"></div></div></section>
+<section class="page" id="orders" hidden><div class="overline">SALES OPERATIONS</div><h1>Order register</h1><p class="lede">Confirmed orders ready to export to a distributor system.</p><div id="ordersList" class="panel scroll-x"></div></section>
+<section class="page" id="tasks" hidden><div class="overline">SALES OPERATIONS</div><h1>Follow-ups</h1><p class="lede">Callback requests, complaints, human handoffs and market feedback from calls.</p><div id="taskList" class="panel scroll-x"></div></section>
+<section class="page" id="scenarios" hidden><div class="overline">EVALUATION</div><h1>Scenario testing</h1><p class="lede">Draw three workbook scenarios and play the retailer in the call desk.</p><button id="draw" class="primary"><i data-icon="cards"></i> Draw three scenarios</button><div id="scenarioList"></div></section>
+<div id="notice" role="alert" hidden></div>
+</main>
+</body>
+</html>

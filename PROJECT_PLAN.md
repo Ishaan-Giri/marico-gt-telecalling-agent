@@ -1,0 +1,105 @@
+# Project plan — AI-Powered General Trade Telecalling
+
+Build a simulated outbound sales agent that can verify a retailer, discuss replenishment in the retailer’s preferred language, and hand a confirmed, stock-valid order to a distributor. All contacts and commercial records come from the supplied synthetic workbook.
+
+## Current build and intended design
+
+The demo runs without an API key. The dialogue engine matches phrases and ranks similar utterances with TF-IDF. Python resolves catalogue entries, checks the assigned distributor’s stock and billing price, holds the basket, reads back the order, and writes confirmed orders to SQLite. The browser supports speech input and playback. A separate optional local recognizer accepts English speech.
+
+The next implementation needs to handle several intentions in one turn, keep an unanswered question through interruptions, and distinguish acceptance of an offer from confirmation of a read-back. English, Hindi and Hinglish are the first three varieties under test. Keep the application responsible for all basket edits and order commitment. Evaluate a free-tier language model only if held-out conversations show enough improvement to justify an online dependency. The demo must still work without a key.
+
+## Executable baseline · 8 December 2026
+
+Run from the project root with Python. Each test starts with a fresh temporary SQLite database and imports the supplied workbook. The suite exercises the same conversation engine as the browser. No microphone or network is required.
+
+```bash
+python -B -m unittest discover -s tests -v
+```
+
+| Suite | Passed | Failed | What the result covers |
+|---|---:|---:|---|
+| [Workbook cases CS01–CS19](tests/test_workbook.py) | 19 | 0 | One scripted interaction per supplied row, including stock refusal, corrected read-back, human handoff and durable opt-out. |
+| [Interruption cases I1–I10](tests/test_interruptions.py), English | 4 | 6 | Passed I3, I8, I9 and I10. |
+| Same cases, Devanagari Hindi | 3 | 7 | Passed I3, I8 and I9. |
+| Same cases, Hinglish | 1 | 9 | Passed I8. |
+| [Demo replays](tests/test_demo.py) | 1 | 4 | A six-pack Hindi order confirmed at ₹1,056. The brief’s adapted dialogue, relevant small-bottle clarification, persistent price question and preferred-language check failed. |
+| [Order controls](tests/test_demo.py) | 3 | 0 | Verified the calling window and suppression, idempotent confirmation, and two concurrent calls competing for the last available stock. |
+| **Total** | **31** | **26** | **57 independently runnable text scenarios.** |
+
+Failures are ordinary assertions. A failing run exits with a nonzero status and names the conversation and turn where the expectation first broke. To replay one failure:
+
+```bash
+python -B -m unittest -v tests.test_interruptions.Hinglish.test_I05_decline_and_request_callback
+```
+
+R002 is the common fixture so language comparisons use the same purchase history, inventory and prices. R001, the outlet associated with the brief’s illustrative name, is on the do-not-call list. The suite checks that restriction and uses R002 to exercise the sample order. Passing a workbook case establishes its particular acceptance criterion. For example, CS06 verifies that a complaint is logged, while I6 asks whether the retailer can continue the interrupted order.
+
+## Primary acceptance test: interruption without loss
+
+A retailer can interrupt, correct, decline or ask a follow-up at any point without losing the original request or changing the order unintentionally.
+
+The agent must follow these rules:
+
+1. **Only explicit edits change the basket.** A change needs an add, set or remove request with a resolved SKU and a whole-pack quantity. Questions, complaints, language switches and declined offers never alter the basket.
+2. **Unfinished requests persist.** If the agent is waiting for a quantity or pack choice and the retailer asks something else, the agent answers and then returns to the open item.
+3. **Confirmation binds to a read-back.** Confirmation counts only for the basket version that was last read back. Any later change voids it and triggers a fresh read-back.
+4. **Accepting an offer needs acceptance of that offer.** “Confirm” said during a cross-sell does not add the offered item.
+5. **Outcomes can combine.** A decline with a callback request records both. A complaint raised during an order is logged, and the order can continue.
+6. **Every basket change is traceable.** Each change links to the retailer turn that caused it and is spoken back to the retailer.
+
+The tests check for a premature persisted order after each non-final turn. Individual scenarios check draft contents, follow-up tasks, or whether the next retailer reply resolves the right pending request. Confirmed-order checks compare the recorded lines, billing values and stock movements with the workbook.
+
+| # | Retailer behaviour | Must hold |
+|---|---|---|
+| I1 | While the agent waits for a quantity, the retailer asks the price of another product | The price comes from the catalogue. The agent returns to the quantity question. The basket is unchanged. |
+| I2 | Gives two order lines and a question in one sentence | Both lines are staged and the question is answered. Nothing is dropped. |
+| I3 | Corrects one line at read-back (“make the 500 ml 15”) | Only that line changes. A fresh read-back follows, and the earlier confirmation is void. |
+| I4 | Says “confirm” while a cross-sell is on offer | The offered item is not added. The agent clarifies or moves to read-back. |
+| I5 | Declines today but asks for a call next week | No order is created. A callback task records the requested time. |
+| I6 | Complains about the previous order mid-call | Record the retailer’s description of the earlier delivery, preserve the basket, and let the retailer continue. Link a prior order ID only when it can be verified. |
+| I7 | Switches from Hindi to English mid-order | The basket and the open request carry over. |
+| I8 | Asks for an out-of-stock product or more than available stock, then accepts the alternative | Only the accepted, stock-valid line enters the basket. |
+| I9 | Gives unclear or low-confidence speech during a correction | No change is applied. The agent asks again. |
+| I10 | Asks to remove a line, then changes their mind | The final basket matches the last explicit instruction. |
+
+The target is zero unintended basket changes and zero lost open requests across these ten cases in all three language varieties. The six surprise tests map to I7 (language switch), CS03/I8 (stockout), CS06/I6 (complaint), CS04/I3 (correction), CS07 (boxes) and I5 (decline plus callback).
+
+## Schedule to the deadline (end of day, 9 December 2026)
+
+Agreed on 8 December. The free-tier model evaluation and the held-out conversation set are dropped for this submission and move to the roadmap (E) as next steps. Deliverables B–E are written as Markdown in `docs/`, plus one combined PDF that the console’s “Project brief” link opens.
+
+| When | Work | Done |
+|---|---|---|
+| 8 Dec | Put the project under git (local only). | |
+| 8 Dec | Fix conversation failures in order: I4, I5, I1/I7, then I2/I6 and the remaining Hindi and Hinglish gaps. Rerun the full suite after each fix and update the baseline table. | |
+| 8 Dec | Write B (architecture) and C (business logic). | |
+| 9 Dec morning | Live microphone check in Chrome, one Hindi and one English call (needs the user at the machine). Fix what breaks. | |
+| 9 Dec | Write D (business impact) and E (roadmap and scale to 500,000 outlets a day). | |
+| 9 Dec | README, demo script, combined PDF, final test run and plan update. | |
+
+## Stages and next decisions
+
+| Stage | Acceptance check | Status and next work |
+|---|---|---|
+| 1. Map the brief and data | Join the 100 retailers, 20 SKUs, 1,000 purchase-history rows and 200 distributor stock rows. | Implemented. Use the 19 scenarios actually present in the workbook. |
+| 2. Strengthen the conversation (A) | Pass I1–I10 in English, Hindi and Hinglish. Preserve the original request and basket through interruptions. | 8 of 30 interruption scripts pass. First fix I4, where “confirm” adds an optional product. Then fix I5, where the callback disappears, and I1/I7, where a question or language switch replaces a pending request. |
+| 3. Capture orders and handle exceptions (A) | Check SKU, pack, whole units and stock, read back the current basket, seek explicit confirmation and produce distributor JSON once. | Core order and stock controls pass the saved checks. Complaint continuation, combined outcomes and explicit read-back version binding still need work. |
+| 4. Verify the operator console (A) | Complete one Hindi and one English microphone call, download the order and recover from a speech-service failure. | Text paths exercised through the engine. Live microphone, end-to-end browser operation and download remain to be verified. The header link targets the missing file `docs/business-case.pdf`. |
+| 5. Measure generalisation and naturalness | Score independently written, unseen conversations by language and scenario. Have a retailer-role reviewer improvise three live voice calls. | The saved suite is the development baseline. Build a separate labelled development set and reserve independent conversations for the final comparison. |
+| 6. Write the supporting submission (B–E) | B covers architecture, speech, language understanding, inventory and the path to 500,000 outlets/day. C explains when to call, what and how much to recommend, when to cross-sell and when to escalate. D defines the engagement, productivity, conversion, order value, assortment and cost measures. E specifies rollout stages, owners and pilot exit criteria. | No B–E files are present in `docs/`. Use a worked retailer example for C and distinguish measured outcomes from scale and economic assumptions in B, D and E. |
+| 7. Package and rehearse | A reviewer can launch the app from a README, draw three scenarios, capture an order and rerun the tests. | Test instructions are available above. README, demo guide, project-brief PDF and Git setup remain outstanding. |
+
+## How to use the results
+
+- **First protect the order.** In R002’s six-pack test, “confirm” at the optional offer changes the draft from ₹1,056 to ₹1,524. Final commitment still needs another confirmation. Passing I4 means the offer cannot silently change that draft.
+- **Then preserve the conversation.** A complaint is logged and the basket remains in the stored call, but the call closes. A Livon price question followed by “50 ml” becomes a quantity prompt. Both need a way to resume the retailer’s open request. Resolve a small-bottle request with relevant choices and preserve the language preference through isolated English questions.
+- **Measure before adding a runtime model.** Label turns with their intents, SKU, pack, quantity, intended basket change and expected follow-up. Keep paraphrases of the same dialogue together when splitting development and evaluation data. Hold out independently written conversations from rule and prompt tuning. Compare completed tasks, lost requests, unintended basket changes and spoken response delay under the same conditions. The current 57 scripts are visible to developers and supply a regression baseline.
+- **Rehearse with a microphone.** Listen for mistranscribed brands, pack sizes and quantities. Record transcript errors separately from interpretation failures and have the reviewer rate whether each reply answered the retailer naturally. The text results above measure neither speech accuracy nor retailer experience.
+
+## Delivery boundaries
+
+The call desk runs locally against synthetic contact IDs, with no paid services, accounts or keys. The prototype produces an integration-ready order file. Live carrier calls, distributor acceptance, fulfilment and commercial uplift require a consented field pilot. Browser speech recognition needs Chrome or Edge and an internet connection. The local English option works offline. Rule-based understanding covers the phrasings it has been built and tested for. Wider phrasing coverage is a production item.
+
+## Source discrepancies
+
+The workbook README advertises 100 stock rows and 20 scenarios. The sheets contain 200 stock rows and 19 scenarios, numbered CS01–CS19. Use the sheet contents for implementation and testing.
