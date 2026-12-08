@@ -2,18 +2,20 @@
 import copy
 import json
 import re
+import time
 import uuid
 from decimal import Decimal
 
 from .data import connect, label, now, pack_json
 from .languages import LOCALES, TEXT
-from .nlu import PACK, CONFIRM, INDEX, NO, NO_CALL, SAME, TERMS, WHEN, YES, asks_callback, clean, contains, ground, normalize, quantity, volume
+from .nlu import LARGE, PACK, SMALL, CONFIRM, INDEX, NO, NO_CALL, SAME, TERMS, WHEN, YES, asks_callback, clean, contains, ground, normalize, quantity, volume
 
 
 class Consult(Exception):
     """Raised inside the turn's transaction so the model is asked after the lock is released."""
-    def __init__(self, context):
+    def __init__(self, context, first=False):
         self.context = context
+        self.first = first  # model-first planning, rather than the fallback after the rules gave up
 
 
 class Problem(Exception):
@@ -88,11 +90,13 @@ def note(s,who,message):
 
 
 class Desk:
-    def __init__(self, path, catalog, model=None):
+    def __init__(self, path, catalog, model=None, planner=None):
         self.path = path
         self.cat = catalog
         # Optional: (catalog, context) -> action dict or None. Off in tests and without a key.
         self.model = model
+        # Optional, behind a switch: (catalog, context) -> list of actions, asked before the rules.
+        self.planner = planner
 
     def blocked(self, db, rid):
         return self.cat.retailers[rid]['Do_Not_Call_Flag']=='Yes' or bool(db.execute('SELECT 1 FROM suppressed WHERE retailer=?',(rid,)).fetchone())
@@ -159,17 +163,21 @@ class Desk:
             raise Problem('A turn token and integer version are required.')
         if confidence is not None and (type(confidence) not in (float,int) or not 0<=confidence<=1):
             raise Problem('Invalid recognition confidence.')
+        started=time.monotonic()
         try:
-            return self.attempt(cid,text,version,token,confidence,None)
+            return self.attempt(cid,text,version,token,confidence,None,started=started)
         except Consult as ask:
-            # The rules could not place the turn. Ask the model with no database lock held, then
-            # replay the turn with its reading. Any failure replays the rules' own reply.
+            # Ask the model with no database lock held, then replay the turn with its reading.
+            # Any failure replays the rules' own reply.
+            if ask.first:
+                actions=self.planner(self.cat,ask.context)
+                return self.attempt(cid,text,version,token,confidence,'' if not actions else None,plan=actions,started=started)
             from .model import canonical
-            action=self.model(self.cat,ask.context)
+            action=self.model(self.cat,ask.context) if self.model else None
             phrase=canonical(self.cat,action) if action else None
-            return self.attempt(cid,text,version,token,confidence,phrase or '')
+            return self.attempt(cid,text,version,token,confidence,phrase or '',started=started)
 
-    def attempt(self,cid,text,version,token,confidence,phrase):
+    def attempt(self,cid,text,version,token,confidence,phrase,plan=None,started=None):
         with connect(self.path) as db:
             db.execute('BEGIN IMMEDIATE')
             s=self.state(db,cid)
@@ -179,7 +187,16 @@ class Desk:
             if s['version']!=version or s['outcome']:
                 raise Problem('Call has changed. Refresh the call before replying.',409)
             note(s,'retailer',text.strip())
-            if phrase:
+            if plan:
+                last=db.execute('SELECT COALESCE(MAX(id),0) FROM tasks').fetchone()[0]
+                s['via_model']='plan'
+                reply=self.execute(db,s,plan,text.strip())
+                s.pop('via_model',None)
+                s.pop('gave_up',None)
+                db.execute("UPDATE tasks SET note=?||' | understood as: '||note WHERE call_id=? AND id>?",(text.strip(),cid,last))
+            elif phrase is None and self.planner and self.plannable(s,text,confidence):
+                raise Consult(self.context(s,text.strip(),history=True),first=True)
+            elif phrase:
                 last=db.execute('SELECT COALESCE(MAX(id),0) FROM tasks').fetchone()[0]
                 s['via_model']=phrase
                 reply=self.respond(db,s,phrase,None,heard=text.strip())
@@ -193,6 +210,8 @@ class Desk:
                 if s.pop('gave_up',False) and self.model and phrase is None and (confidence is None or confidence>=0.65):
                     raise Consult(self.context(before,text.strip()))
             note(s,'agent',reply)
+            if started is not None:
+                s['transcript'][-1]['took_ms']=round((time.monotonic()-started)*1000)
             s['version']+=1
             result=self.view(db,s)
             db.execute('UPDATE calls SET data=? WHERE id=?',(pack_json(s),cid))
@@ -369,7 +388,84 @@ class Desk:
         # Answer first, then let the order part end the turn with its own question.
         return ' '.join(answers+[self.respond(db,s,' '.join(rest),confidence,nested=True)])
 
-    def context(self,s,text):
+    def plannable(self,s,text,confidence):
+        """Model-first asks the model, except where the application must decide alone."""
+        t=clean(text)
+        if confidence is not None and confidence<0.65:
+            return False  # unclear audio is asked again, never interpreted
+        if t in YES or t in NO or t in CONFIRM or agreement(t)[0]:
+            return False  # explicit yes, no and confirmation stay with the rules
+        if re.fullmatch(r'\d+',normalize(text)) or INDEX.predict(t)=='stop':
+            return False  # a bare number; an opt-out
+        return True
+
+    def supported(self,s,action,heard):
+        """Keep SKU and quantity under application control: the retailer's words must support them."""
+        norm=normalize(heard)
+        numbers={int(n) for n in re.findall(r'\d+',norm)}
+        sizes=[(Decimal(m[1])*(1000 if m[2] in ('litre','kg') else 1)) for m in PACK.finditer(norm)]
+        rows=self.cat.history[s['retailer']]
+        for item in action['items']:
+            sku=item['sku']
+            p=self.cat.products[sku]
+            family=[k for k,v in self.cat.products.items() if v['Product_Name']==p['Product_Name']]
+            ids,_,_=ground(norm,self.cat.products)
+            known=set(s['pending'])|set(s['cart'])|({s['offered']['sku']} if s['offered'] else set())
+            bought=[k for k in family if k in rows]
+            size_word=(SMALL.search(norm) and sku==min(family,key=lambda k:volume(self.cat.products[k]))) or \
+                      (LARGE.search(norm) and sku==max(family,key=lambda k:volume(self.cat.products[k])))
+            if not (ids==[sku] or sku in known or len(family)==1 or size_word or bought==[sku]):
+                if action['action']=='remove':
+                    return None
+                return {'action':'clarify','kind':'pack','items':[{'sku':k} for k in family]}
+            qty=item.get('qty')
+            if qty is not None and qty not in numbers and not any(qty*Decimal(str(volume(p)))==v for v in sizes):
+                item['qty']=None  # a number the retailer did not say: ask for it
+        return action
+
+    def clarify(self,db,s,action):
+        skus=[i['sku'] for i in action['items']]
+        if action.get('kind')=='quantity' and skus:
+            s.update(phase='quantity',pending=skus[:1],offered=None)
+            return say(s,'quantity',name=label(self.cat.products[skus[0]]))
+        if len(skus)>1:
+            s.update(phase='disambiguate',pending=skus,offered=None)
+            return say(s,'ambiguous',items=', '.join(label(self.cat.products[k]) for k in skus))
+        return self.unsure(db,s)
+
+    def execute(self,db,s,plan,heard):
+        """Run the model's actions through the rules, one by one; only the last reply keeps its question."""
+        from .model import canonical
+        rank=['yes','no','language','who','complaint','discount','observation','order','remove','question']
+        replies=[]
+        first=True
+        for action in sorted(plan,key=lambda a:rank.index(a['action']) if a['action'] in rank else len(rank)):
+            if action['action']=='observation':
+                for item in action['items']:
+                    if item['qty'] is not None:
+                        s.setdefault('shelf_stock',{})[item['sku']]=item['qty']
+                continue
+            if action['action'] in ('order','remove','question'):
+                action=self.supported(s,action,heard)
+                if action is None:
+                    continue
+            if action['action']=='clarify':
+                replies.append(self.clarify(db,s,action))
+                break
+            phrase=canonical(self.cat,action)
+            if not phrase:
+                continue
+            before=dict(s['cart'])
+            replies.append(self.respond(db,s,phrase,None,nested=not first,heard=heard))
+            first=False
+            if s['outcome'] or action['action']=='order' and s['cart']==before:
+                break  # the call ended, or the order needs an answer first (stock, quantity, pack)
+        if not replies:
+            return self.respond(db,s,heard,None)
+        statements=[' '.join(x for x in re.split(r'(?<=[.?!।])\s+',r) if not x.rstrip().endswith('?')) for r in replies[:-1]]
+        return ' '.join([x for x in statements if x]+[replies[-1]])
+
+    def context(self,s,text,history=False):
         """What the model sees: the last few lines, the basket and what the agent is waiting for."""
         lines=[f"{'Agent' if x['speaker']=='agent' else 'Retailer'}: {x['text']}" for x in s['transcript'][-5:-1]]
         lines.append(f'Retailer (this turn): {text}')
@@ -379,7 +475,12 @@ class Desk:
                  'review':'confirmation of the order read back','callback_offer':'yes/no or a time for a callback',
                  'alternative':'yes/no to the in-stock alternative','repeat':'yes/no to repeating the last order'}.get(s['phase'],'what they need')
         pending=', '.join(f'{k} {label(self.cat.products[k])}' for k in s['pending'])
-        return '\n'.join(lines+[f'Basket: {basket}',f'Agent is waiting for: {waiting}'+(f' (about {pending})' if pending else '')])
+        extra=[]
+        if history:
+            rows=self.cat.history[s['retailer']]
+            extra=['Outlet usually buys: '+(', '.join(f"{k} {label(self.cat.products[k])} (last {h['Last_Order_Quantity_Units']} packs)"
+                                                   for k,h in sorted(rows.items())) or 'no history')]
+        return '\n'.join(lines+[f'Basket: {basket}',f'Agent is waiting for: {waiting}'+(f' (about {pending})' if pending else '')]+extra)
 
     def respond(self,db,s,raw,confidence,nested=False,heard=None):
         t=clean(raw)
@@ -538,6 +639,8 @@ class Desk:
             if phase=='review':
                 # A yes binds only to a read-back nothing has cast doubt on since.
                 # The model's reading of a yes never places an order: it earns a fresh read-back.
+                if s.get('via_model') and s.get('confirmable',True):
+                    s['held_confirmations']=s.get('held_confirmations',0)+1
                 return self.commit(db,s) if s.get('confirmable',True) and not s.get('via_model') else self.review(s)
             if phase in ('suggestion','cross') and s['offered'] and confirm_only:
                 s.update(offered=None,pending=[])

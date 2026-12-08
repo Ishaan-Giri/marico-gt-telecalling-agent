@@ -212,17 +212,20 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--port',type=int,default=8787)
     parser.add_argument('--no-model',action='store_true',help='rules only: never consult the language model')
+    parser.add_argument('--understanding',choices=('fallback','model-first'),default=os.environ.get('TRADECALL_UNDERSTANDING','fallback'),
+                        help='fallback (default): the model reads only turns the rules cannot parse; model-first: it plans most turns')
     parser.add_argument('--db',default=os.environ.get('TRADECALL_DB',str(ROOT/'.runtime'/'desk.sqlite3')))
     args=parser.parse_args()
     catalog=Catalog()
     initialize(args.db,catalog)
     with ThreadingHTTPServer(('127.0.0.1',args.port),Handler) as server:
         use_model=model.available() and not args.no_model
-        server.desk=Desk(args.db,catalog,model.interpret if use_model else None)
+        first=use_model and args.understanding=='model-first'
+        server.desk=Desk(args.db,catalog,model.interpret if use_model else None,model.plan if first else None)
         print(f'General Trade call desk: http://127.0.0.1:{server.server_port}',flush=True)
         print('Sarvam speech: '+('on (SARVAM_API_KEY is set)' if sarvam.available() else 'off (set SARVAM_API_KEY to enable)'),flush=True)
-        print('Language model: '+(f'on ({model.NAME}, only for turns the rules cannot parse)' if use_model
-              else 'off (rules only)'),flush=True)
+        print('Language model: '+(f'on ({model.NAME}, model-first: it plans most turns; the rules validate)' if first
+              else f'on ({model.NAME}, only for turns the rules cannot parse)' if use_model else 'off (rules only)'),flush=True)
         voice_stream.warm()
         try:
             server.serve_forever()

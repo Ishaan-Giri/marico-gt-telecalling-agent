@@ -10,6 +10,7 @@ set and the server is started with the model on; tests and the no-key demo never
 import json
 import os
 import re
+import threading
 import urllib.error
 import urllib.request
 
@@ -18,7 +19,7 @@ from .data import label
 
 URL = 'https://api.sarvam.ai/v1/chat/completions'
 NAME = os.environ.get('TRADECALL_MODEL', 'sarvam-105b')
-TIMEOUT = 5
+TIMEOUT = 3  # whole-call budget in seconds; past it the rules answer alone
 
 ACTIONS = {
     'order': 'states products and/or quantities to add or change. qty is the TOTAL packs wanted for that SKU. '
@@ -49,6 +50,27 @@ ACTIONS = {
 }
 
 
+def _ask(body, timeout):
+    """The reply text, or None if the model fails or takes longer than `timeout` seconds in total.
+
+    urllib's timeout applies to each socket read, and Sarvam's replies sometimes trickle in over
+    5-10 s; a voice call cannot wait that long, so the whole request gets one deadline."""
+    result = {}
+
+    def call():
+        request = urllib.request.Request(URL, json.dumps(body).encode(), method='POST',
+                                         headers={'api-subscription-key': sarvam.key(), 'Content-Type': 'application/json'})
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                result['content'] = json.loads(response.read())['choices'][0]['message'].get('content') or ''
+        except (urllib.error.URLError, OSError, ValueError, KeyError, IndexError):
+            pass
+    worker = threading.Thread(target=call, daemon=True)
+    worker.start()
+    worker.join(timeout)
+    return result.get('content')
+
+
 def available():
     return sarvam.available() and os.environ.get('TRADECALL_MODEL', '').lower() != 'off'
 
@@ -77,14 +99,8 @@ def interpret(catalog, context, timeout=TIMEOUT):
     # Reasoning off: with it on, sarvam-105b took 3-7 s and sometimes spent every token thinking.
     body = {'model': NAME, 'temperature': 0, 'max_tokens': 300, 'reasoning_effort': None,
             'messages': [{'role': 'user', 'content': prompt(catalog, context)}]}
-    request = urllib.request.Request(URL, json.dumps(body).encode(), method='POST',
-                                     headers={'api-subscription-key': sarvam.key(), 'Content-Type': 'application/json'})
-    try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            content = json.loads(response.read())['choices'][0]['message'].get('content') or ''
-    except (urllib.error.URLError, OSError, ValueError, KeyError, IndexError):
-        return None
-    return parse(catalog, content)
+    content = _ask(body, timeout)
+    return parse(catalog, content) if content is not None else None
 
 
 def parse(catalog, content):
@@ -136,3 +152,67 @@ def canonical(catalog, action):
             'complaint': 'i have a complaint about my last order', 'discount': 'i want a discount',
             'wrong_number': 'wrong number', 'insight': 'competitor promotion', 'who': 'who are you',
             'browse': 'what else do you have', 'same_as_last': 'same as last time'}.get(kind)
+
+
+# Model-first understanding (behind a switch): the model reads most turns and proposes a plan.
+PLAN_ACTIONS = dict(ACTIONS)
+PLAN_ACTIONS.update({
+    'observation': 'tells how much of a product is left on the shelf (qty = packs on hand); this is not an order.',
+    'clarify': 'is ambiguous on one point the agent must ask about: kind "pack" (list the candidate SKUs in items) '
+               'or kind "quantity" (the SKU in items). Use this instead of guessing.',
+})
+PLAN_ACTIONS.pop('unclear')
+
+
+def plan_prompt(catalog, context):
+    products = '\n'.join(f"{sku}: {label(p)}" for sku, p in catalog.products.items())
+    actions = '\n'.join(f'- {k}: the retailer {v}' for k, v in PLAN_ACTIONS.items())
+    return f"""You interpret ONE turn from a shop owner (retailer) on a sales call from Marico's ordering assistant.
+Retailers mix Hindi, English and regional languages, in Latin or native script, with speech-recognition errors.
+List every action in the turn, in the order said, from:
+{actions}
+
+Products (use only these SKU ids):
+{products}
+
+Rules: never invent a product or quantity the retailer did not say. A negated number ("not 7", "7 nahi") is not a
+quantity. If a product is named without a pack size and more than one pack could fit (check what the outlet usually
+buys and what the agent is asking about), use clarify with kind "pack". If you cannot tell what the retailer wants,
+return an empty list.
+Reply with JSON only: {{"actions": [{{"action": "...", "items": [{{"sku": "P001", "qty": 6, "boxes": false}}], "kind": "", "when": "", "language": ""}}]}}
+
+Call so far:
+{context}"""
+
+
+def plan(catalog, context, timeout=TIMEOUT):
+    """A list of validated actions for this turn, or None (then the rules take the turn)."""
+    body = {'model': NAME, 'temperature': 0, 'max_tokens': 400, 'reasoning_effort': None,
+            'messages': [{'role': 'user', 'content': plan_prompt(catalog, context)}]}
+    content = _ask(body, timeout)
+    return parse_plan(catalog, content) if content is not None else None
+
+
+def parse_plan(catalog, content):
+    match = re.search(r'\{.*\}', content, re.S)
+    if not match:
+        return None
+    try:
+        raw = json.loads(match.group(0))
+    except ValueError:
+        return None
+    actions = []
+    for action in (raw.get('actions') if isinstance(raw, dict) else None) or []:
+        if not isinstance(action, dict) or action.get('action') not in PLAN_ACTIONS:
+            continue
+        items = []
+        for item in action.get('items') or []:
+            if isinstance(item, dict) and item.get('sku') in catalog.products:
+                qty = item.get('qty')
+                items.append({'sku': item['sku'], 'qty': qty if type(qty) is int and 0 < qty <= 10000 else None,
+                              'boxes': bool(item.get('boxes'))})
+        action['items'] = items
+        if action['action'] in ('order', 'remove', 'question', 'observation', 'clarify') and not items:
+            continue
+        actions.append(action)
+    return actions or None

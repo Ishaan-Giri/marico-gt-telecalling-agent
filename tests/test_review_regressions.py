@@ -506,3 +506,91 @@ class ModelFallback(RetailerCall):
         self.turn('nariyal tel 10', confidence=0.4)
         self.assertEqual(self.asked, [])
         self.basket({})
+
+
+class ModelFirst(RetailerCall):
+    """Model-first understanding (behind a switch), with a stand-in planner. The planner proposes;
+    the application still resolves SKUs and quantities against the retailer's words, checks stock,
+    and alone accepts an explicit confirmation."""
+
+    def plan(self, *actions):
+        self.asked = []
+
+        def stand_in(catalog, context):
+            self.asked.append(context)
+            return list(actions) or None
+        self.desk.planner = stand_in
+
+    def order(self, sku, qty):
+        return {'action': 'order', 'items': [{'sku': sku, 'qty': qty, 'boxes': False}]}
+
+    def test_one_turn_with_shelf_stock_an_order_and_a_question(self):
+        self.identify()
+        self.turn('Parachute 500 ml')                      # agent asks how many packs
+        self.plan({'action': 'observation', 'items': [{'sku': 'P001', 'qty': 4, 'boxes': False}]},
+                  self.order('P001', 6),
+                  {'action': 'question', 'kind': 'price', 'items': [{'sku': 'P002', 'qty': None, 'boxes': False}]})
+        reply = self.turn("I've got four left; send six, and what's the price of the smaller one?")
+        self.basket({'P001': 6})
+        self.assertEqual(self.call['shelf_stock'], {'P001': 4})
+        self.assertIn('₹84', reply)                        # Parachute 200 ml billing price
+        self.assertIn('Outlet usually buys', self.asked[0])
+
+    def test_a_pack_the_words_do_not_support_is_asked_not_guessed(self):
+        self.identify()
+        self.plan(self.order('P003', 5))                   # 1 litre: never said, never bought
+        self.turn('parachute 5 bhejo')
+        self.assertEqual(self.call['phase'], 'disambiguate')
+        self.assertEqual(set(self.call['pending']), {'P001', 'P002', 'P003'})
+        self.basket({})
+
+    def test_a_quantity_the_retailer_did_not_say_is_asked(self):
+        self.identify()
+        self.plan(self.order('P001', 12))
+        self.turn('Parachute 500 ml wala bhej do')
+        self.basket({})
+        self.assertEqual(self.call['phase'], 'quantity')
+
+    def test_volumes_count_as_said(self):
+        self.identify()
+        self.plan(self.order('P006', 10))
+        self.turn('Saffola Gold das litre wala, 10 litre')
+        self.assertIn('P006', self.call['cart'])
+
+    def test_stock_is_still_checked(self):
+        self.identify()
+        self.plan(self.order('P001', 5000))
+        self.turn('Parachute 500 ml 5000 packs bhejo')
+        self.basket({})
+
+    def test_explicit_confirmation_bypasses_the_model_and_places_the_order(self):
+        self.identify()
+        self.turn('Parachute 500 ml 6 packs')
+        self.turn('no')
+        self.plan(self.order('P001', 1))
+        self.turn('Yes', final=True)
+        self.assertEqual(self.asked, [])
+        self.assertEqual(self.call['outcome'], 'ordered')
+
+    def test_a_confirmation_read_by_the_model_only_earns_a_read_back(self):
+        self.identify()
+        self.turn('Parachute 500 ml 6 packs')
+        self.turn('no')
+        self.plan({'action': 'confirm', 'items': []})
+        self.turn('haan sahi hai, laga do order')
+        self.readback({'P001': 6})
+
+    def test_opt_out_and_unclear_audio_never_reach_the_model(self):
+        self.identify()
+        self.plan(self.order('P001', 6))
+        self.turn('Parachute 500 ml 6 packs', confidence=0.3)
+        self.turn('दोबारा फोन मत करना।', final=True)
+        self.assertEqual(self.asked, [])
+        self.assertEqual(self.call['outcome'], 'opt_out')
+
+    def test_no_plan_leaves_the_turn_to_the_rules(self):
+        self.identify()
+        self.plan()
+        self.turn('Parachute 500 ml 6 packs')
+        self.assertEqual(len(self.asked), 1)
+        self.basket({'P001': 6})
