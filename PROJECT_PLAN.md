@@ -95,6 +95,28 @@ Agreed on 8 December. The free-tier model evaluation and the held-out conversati
 - **Tests.** 9 new tests check the client and server routes against a local stand-in for the API. The total is 77 of 77.
 - **Next.** A live Sarvam call by the user, with their own key, is the next check. The rule engine still decides every basket change. A language model for unparsed turns remains a roadmap item until it can be evaluated.
 
+**8 December night: project review.** The user's Chrome cannot reach Chrome's online speech service (error "network"), so Browser voice does not work on the demo machine. Live voice therefore depends on Sarvam voice with the user's own `SARVAM_API_KEY`. Local English works offline but is English only.
+
+The review drove the engine with retailer wordings that no test uses. The 77 saved tests still pass. Results:
+
+- **Wrong or misleading result, no question asked:**
+  - “10 dabbe” / “2 peti” became 10 or 2 pieces. Only English “boxes/cartons” triggers the pack-count question.
+  - “Actually make it 20 not 15” kept 15 but said the basket was updated. The Hindi-order rule “10 nahi 12 → 12” was applied to English word order.
+  - An English complaint that names products (“you sent Saffola Active instead of Gold”) was read as order lines.
+- **Not understood:**
+  - “haan, 10 litre bhej dena” for the 1-litre offer (from the brief's own sample dialogue).
+  - “send the same as last time”, “fine, go ahead” and “kya naya aaya hai”.
+  - A Hindi complaint with no complaint keyword (“2 packet phate hue the”).
+- **Ended too early:** “nahi, abhi kuch nahi chahiye” ends the call at once, so a retailer who refuses and then agrees to a callback on the next turn never gets the chance. The surprise scenario expects exactly this. Only refusal plus callback in one sentence works today.
+- **Wording:** a stocked-out product is reported as “0 packs available”.
+
+**Proposed for 9 December (awaiting the user's decision):**
+
+1. Live Sarvam voice check by the user.
+2. Fix the wrong-result and early-ending cases in the rules, with tests, because the demo must stay safe without any key.
+3. Optionally, a key-gated language-model understanding layer that proposes structured actions, which the rule engine validates. It would be measured on a held-out set of unscripted turns written before tuning.
+4. Update B–E, rebuild the PDF, rehearse all six surprise scenarios by voice, and record a backup demo video.
+
 ## Stages and next decisions
 
 | Stage | Acceptance check | Status and next work |
@@ -116,7 +138,7 @@ Agreed on 8 December. The free-tier model evaluation and the held-out conversati
 
 ## Delivery boundaries
 
-The call desk runs locally against synthetic contact IDs, with no paid services, accounts or keys. The prototype produces an integration-ready order file. Live carrier calls, distributor acceptance, fulfilment and commercial uplift require a consented field pilot. Browser speech recognition needs Chrome or Edge and an internet connection. The local English option works offline. Rule-based understanding covers the phrasings it has been built and tested for. Wider phrasing coverage is a production item.
+The call desk runs locally against synthetic contact IDs and needs no paid service, account or key. Sarvam speech is optional and used only when `SARVAM_API_KEY` is set in the server's environment. The prototype produces an integration-ready order file. Live carrier calls, distributor acceptance, fulfilment and commercial uplift require a consented field pilot. Browser speech recognition needs Chrome or Edge with access to Google's speech service, and it fails on the user's Linux Chrome. The local English option works offline. Rule-based understanding covers the phrasings it has been built and tested for. Wider phrasing coverage is a production item.
 
 ## Source discrepancies
 
