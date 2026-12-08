@@ -16,6 +16,8 @@ ALIASES = {
  'litre': 'लीटर लिटर লিটার லிட்டர் లీటర్ લીટર ಲೀಟರ್ ലിറ്റർ ଲିଟର',
  'kg': 'किलो কিলো கிலோ కిలో કિલો ಕಿಲೋ കിലോ କିଲୋ',
  'g': 'ग्राम গ্রাম கிராம் గ్రాము ગ્રામ ಗ್ರಾಂ ഗ്രാം ଗ୍ରାମ',
+ 'coconut': 'कोकोनट नारियल', 'serum': 'सीरम', 'honey': 'हनी', 'peanut': 'पीनट', 'butter': 'बटर',
+ 'cream': 'क्रीम', 'gel': 'जेल', 'masala': 'मसाला', 'jasmine': 'जैस्मिन', 'active': 'एक्टिव',
  'box': 'dabba dabbe dabbon dibba dibbe dibbon peti petiyan petiyaan petti petty डिब्बा डिब्बे डब्बा डब्बे पेटी पेटियाँ বাক্স பெட்டி పెట్టెలు બોક્સ ಪೆಟ್ಟಿಗೆ പെട്ടി ବାକ୍ସ',
 }
 NUMBERS = {
@@ -51,7 +53,7 @@ PHRASES = {
  'remove':"remove|drop the|delete|hata do|hatao|hata|nikal do|nikalo|हटा|निकाल|বাদ দিন|நீக்கு|કાઢો|తొలగించు|ತೆಗೆದು|നീക്കൂ|ହଟାନ୍ତୁ",
  'uncertain':"a few|some more|few more than last time|couple more|thoda zyada|thode aur|kuch zyada|thoda aur|थोड़े|कुछ और|कुछ पैक",
 }
-YES = "yes|ओके|ओके जी|अच्छा|अच्छा जी|सही है|हाँ हाँ|हां जी|यस|yeah|yep|sure|ok|okay|fine|chahiye|chaahiye|ha|haa ji|de do|dedo|de dijiye|bhej do|bhejdo|bhej dijiye|चाहिए|हा|दे दो|दे दीजिए|भेज दो|भेज दीजिए|भेजिए|alright|all right|ok ji|achha|acha|accha|achcha|thik|theek|yes please|that's right|speaking|yes speaking|this is the owner|haan|han|haa|haanji|haan ji|ji haan|ji|bilkul|theek hai|thik hai|बिल्कुल|ठीक है|हाँ जी|हाँ|हां|जी|जी हाँ|जी हां|हो|হ্যাঁ|হয়|ஆம்|ஆமாம்|అవును|ಹೌದು|അതെ|હા|ହଁ".split('|')
+YES = "yes|kar do|kardo|kar dijiye|karo|laga do|lagado|कर दो|कर दीजिए|करो|लगा दो|ओके|ओके जी|अच्छा|अच्छा जी|सही है|हाँ हाँ|हां जी|यस|yeah|yep|sure|ok|okay|fine|chahiye|chaahiye|ha|haa ji|de do|dedo|de dijiye|bhej do|bhejdo|bhej dijiye|चाहिए|हा|दे दो|दे दीजिए|भेज दो|भेज दीजिए|भेजिए|alright|all right|ok ji|achha|acha|accha|achcha|thik|theek|yes please|that's right|speaking|yes speaking|this is the owner|haan|han|haa|haanji|haan ji|ji haan|ji|bilkul|theek hai|thik hai|बिल्कुल|ठीक है|हाँ जी|हाँ|हां|जी|जी हाँ|जी हां|हो|হ্যাঁ|হয়|ஆம்|ஆமாம்|అవును|ಹೌದು|അതെ|હા|ହଁ".split('|')
 NO = "no|नहीं चाहिए|नहीं जी|नहीं नहीं|नो|no thanks|no thank you|skip|skip it|no more|nahi|nahin|nahi chahiye|nahi ji|नहीं|नही|नको|না|নালাগে|இல்லை|కాదు|వద్దు|ಬೇಡ|ಇಲ್ಲ|ഇല്ല|ના|ନା".split('|')
 CONFIRM = "confirm|कन्फर्म|कन्फर्म करो|कन्फर्म कर दो|कन्फर्म कर दीजिए|हाँ कन्फर्म|हाँ कन्फर्म कर दीजिए|हां कन्फर्म कर दीजिए|ऑर्डर कन्फर्म|ऑर्डर कन्फर्म कर दो|ऑर्डर पक्का कर दो|पक्का कर दो|ऑर्डर कर दो|ऑर्डर प्लेस कर दो|प्लेस कर दो|confirm order|confirm the order|i confirm|yes confirm|yes confirm the order|place the order|yes place it|place it|go ahead|confirmed|haan confirm kar dijiye|confirm kar do|confirm kar dijiye|confirm karo|haan confirm|order confirm|pakka|pakka kar do|haan pakka|order pakka|पक्का कर दीजिए|पक्का|ऑर्डर पक्का करें|पुष्टि करें|खात्री करा|নিশ্চিত করুন|নিশ্চিত কৰক|உறுதி செய்|ખાતરી કરો|ఖరారు చేయండి|ಖಚಿತಪಡಿಸಿ|ഉറപ്പിക്കുക|ନିଶ୍ଚିତ କରନ୍ତୁ".split('|')
 

@@ -65,30 +65,55 @@ REJECTED=re.compile(rf"(?:not|nahi|nahin|no|नहीं|नही|(?:i )?(?:don
 
 
 # "Place the order" said with more words: "haan sahi hai, laga do order", "theek hai, order book kar do".
-GO_AHEAD=re.compile(r"\b(?:laga|lagao|lagwa|kar|karo|kardo|kijiye|kariye|bhej|bhejo|bhejdo|book|place|final|finalise|finalize|proceed|done)\b"
+GO_AHEAD=re.compile(r"\b(?:laga|lagao|lagado|lagwa|kar|karo|kardo|kijiye|kariye|bhej|bhejo|bhejdo|book|place|final|finalise|finalize|proceed|done)\b"
                     r"|लगा|लगाओ|लगाइए|कर\s*दो|कर\s*दीजिए|करो|भेज|बुक|फाइनल|पक्का")
-# Anything that changes, questions or delays the order, so the turn is not a plain go-ahead.
-HOLD=re.compile(r"\b(?:no|not|nahi|nahin|na|don'?t|mat|cancel|wait|ruko|ruk|rukiye|hold|but|lekin|magar|par|pehle|baad|later|change|badal|"
-                r"remove|hata|add|aur|bhi|also|plus|kya|kitna|kitne|kaun|what|how|which|why|when|where|total)\b"
-                r"|नहीं|नही|मत|कैंसिल|रुको|रुकिए|लेकिन|मगर|पहले|बाद|बदल|हटा|और|भी|क्या|कितना|कितने|कौन")
+# The only words an explicit go-ahead may contain. An allowlist, not a blocklist: "I will confirm once the
+# owner approves", "okay, let me check with my partner first" and "yes, I have a complaint" each carry a
+# word that is not approval, so none of them places an order.
+APPROVAL=set(' '.join(YES+CONFIRM).split())|set("""
+yes yeah yep ok okay sure fine alright all right correct that's thats that is it its it's this the my order please
+place go ahead confirm confirmed book proceed done perfect good great absolutely exactly sir madam and you can i
+thank thanks now
+haan han haa haanji hanji ji sahi hai theek thik bilkul accha acha achha achcha laga lagao lagado do dijiye kar karo
+kardo kariye kijiye pakka final yahi ye yeh wala wali sab ekdam chalo chaliye abhi aap de dedo bhej bhejo bhejdo ka
+ki ko ho gaya karwa karwado dhanyavad shukriya
+हाँ हां जी सही है ठीक बिल्कुल अच्छा ओके यस ऑर्डर लगा लगाओ लगाइए दो दीजिए कर करो करें कीजिए पक्का फाइनल यही ये यह
+वाला सब एकदम चलो चलिए अभी आप दे भेज भेजो भेजिए कन्फर्म प्लेस बुक का की को हो धन्यवाद शुक्रिया""".split())
+# The retailer puts the decision off: someone else must approve, or they need a moment.
+DEFER=re.compile(r"\b(?:owner|partner|boss|malik|maalik|seth|sethji|papa|bhaiya|manager|check|ask|consult|discuss|approves?|approval|"
+                 r"think|soch|sochna|puch|puchh|pooch|poochh|puchta|puchhta|poochta|puchke|puchhke|poochke|batata|bataunga|"
+                 r"bata\s+dunga|wait|ruko|rukiye|ruk|hold)\b|let me|one minute|ek minute|ek min|"
+                 r"मालिक|पार्टनर|सेठ|पापा|भैया|पूछ|सोच|बताता|बताऊँगा|बताऊंगा|बता दूँगा|बता दूंगा|रुको|रुकिए|रुकें|रुक|एक मिनट")
+
+
+# "Mera order kya hai?", "what's my order": read the draft back. Kept out of the phrase index on purpose.
+ORDER_QUERY=re.compile(r"(?:mera|mere|my|मेरा|मेरे)\s+(?:order|ऑर्डर)\b.*(?:kya|क्या|what)|what(?:'s|s| is| did i)\s+(?:my\s+)?order"
+                       r"|read (?:my|the) order|(?:order|ऑर्डर)\s+(?:kya|क्या|batao|bataiye|बताओ|बताइए|बता\s+दो)")
+
+
+def words_of(t):
+    return [w for w in (x.strip(".,!?।;:'\"") for x in t.split()) if w]
 
 
 def confirms_read_back(raw):
     """An explicit go-ahead with extra words, as in the brief's "Haan, confirm kar dijiye".
 
     The brief and workbook require explicit confirmation after a read-back, not a single word. A turn
-    counts only if it contains a yes or confirm phrase (or "order" with a go-ahead verb) and nothing
-    that changes, questions or delays the order: no number, product, negation, question or time."""
+    counts only if every word in it is approval vocabulary and it contains a yes or confirm phrase (or
+    "order" with a go-ahead verb). Anything else, however short, keeps the draft open and is asked about."""
     t=clean(raw)
-    norm=normalize(raw)
-    if '?' in raw or len(t.split())>12 or re.search(r'\d',norm) or set(re.findall('[a-z]+',norm))&TERMS:
+    words=words_of(t)
+    if '?' in raw or not words or len(words)>12 or re.search(r'\d',normalize(raw)) or any(w not in APPROVAL for w in words):
         return False
-    if HOLD.search(t) or WHEN.search(t) or asks_callback(t) or any(contains(t,b) for b in ('पैराशूट','सफोला','लिवॉन','निहार','सेट वेट')):
-        return False
-    words=t.replace(',',' ').split()
     said_yes=any(w in YES for w in words) or any(' '.join(words[i:i+n]) in YES for n in (2,3) for i in range(len(words)))
     said_confirm=any(contains(t,c) for c in CONFIRM)
     return said_yes or said_confirm or bool(re.search(r'\border\b|ऑर्डर',t) and GO_AHEAD.search(t))
+
+
+def defers(raw):
+    """"Let me check with the owner", "ruko ek minute": no decision yet, and no product or number in it."""
+    norm=normalize(re.sub(r'\b(?:ek|one)\s+min(?:ute)?\b|एक मिनट','',clean(raw)))  # "ek minute" is not a quantity
+    return bool(DEFER.search(clean(raw))) and not re.search(r'\d',norm) and not set(re.findall('[a-z]+',norm))&TERMS
 
 
 def agreement(t):
@@ -420,8 +445,8 @@ class Desk:
         t=clean(text)
         if confidence is not None and confidence<0.65:
             return False  # unclear audio is asked again, never interpreted
-        if t in YES or t in NO or t in CONFIRM or agreement(t)[0] or s['phase']=='review' and confirms_read_back(text):
-            return False  # explicit yes, no and confirmation stay with the rules
+        if t in YES or t in NO or t in CONFIRM or agreement(t)[0] or s['phase']=='review' and (confirms_read_back(text) or defers(text)):
+            return False  # explicit yes, no, confirmation and a deferred decision stay with the rules
         if re.fullmatch(r'\d+',normalize(text)) or INDEX.predict(t)=='stop':
             return False  # a bare number; an opt-out
         return True
@@ -432,9 +457,16 @@ class Desk:
         numbers={int(n) for n in re.findall(r'\d+',norm)}
         sizes=[(Decimal(m[1])*(1000 if m[2] in ('litre','kg') else 1)) for m in PACK.finditer(norm)]
         rows=self.cat.history[s['retailer']]
+        terms=lambda k:set(normalize(self.cat.products[k]['Product_Name']).split())&TERMS
+        # Each product the retailer named, part by part ("2 Livon 50 ml aur 3 peanut butter").
+        named=[n for n in (set(re.findall('[a-z]+',part))&TERMS for part in re.split(r'\s+(?:and|aur|और)\s+|\s*[;,]\s*',norm)) if n]
         for item in action['items']:
             sku=item['sku']
             p=self.cat.products[sku]
+            if named and not any(terms(sku)&n and len(terms(sku)&n)==max(len(terms(k)&n) for k in self.cat.products) for n in named):
+                # The words name another product ("Livon 50 ml" proposed as peanut butter): the words win.
+                # Dropping the action hands the turn back to the rules.
+                return None
             family=[k for k,v in self.cat.products.items() if v['Product_Name']==p['Product_Name']]
             ids,_,_=ground(norm,self.cat.products)
             known=set(s['pending'])|set(s['cart'])|({s['offered']['sku']} if s['offered'] else set())
@@ -532,6 +564,14 @@ class Desk:
         intent=INDEX.predict(t)
         if REJECTED.fullmatch(normalize(raw)):
             intent=None  # "7 nahi chahiye" turns down a number, not the order: handled below
+        if s['phase']=='review' and s['cart'] and intent not in ('complaint','cancel','stop','wrong','human') and defers(raw):
+            # "I'll confirm once the owner approves": nothing is placed. The draft stays open; a later yes
+            # gets a fresh read-back first, and a time books a callback that carries the draft.
+            if WHEN.search(t) or asks_callback(t):
+                draft=', '.join(f"{x['product']} {x['pack']} × {x['quantity']}" for x in self.lines(s))
+                return self.close(db,s,'callback','callback',raw+' | Confirmation deferred; draft not placed: '+draft)
+            s.update(confirmable=False,pending=[],offered=None)
+            return say(s,'held')
         if s['phase']=='review' and not s.get('via_model') and not agreement(t)[0] and confirms_read_back(raw):
             # "Haan sahi hai, laga do order" right after the read-back: explicit, so it binds like "yes".
             return self.commit(db,s) if s.get('confirmable',True) else self.review(s)
@@ -641,7 +681,7 @@ class Desk:
             # Quote list prices only; a representative decides terms. Keep whatever was being asked.
             db.execute('INSERT INTO tasks(call_id,kind,note,created) VALUES(?,?,?,?)',(s['id'],'discount',raw,now()))
             return say(s,'discount')+' '+self.resume(s)
-        if intent=='summary':
+        if intent=='summary' or intent is None and s['cart'] and ORDER_QUERY.search(t):
             return self.review(s)
         if explicit_lang and not any(contains(t,b) for b in ('parachute','saffola','order','livon','nihar','पैराशूट','सफोला')):
             # Switching language must not drop the question the retailer was answering.
@@ -751,6 +791,10 @@ class Desk:
             if intent=='packs':
                 return say(s,'options',items=', '.join(label(self.cat.products[k]) for k in ids if self.stock(db,s,k)>0) or '0')
             ask=intent if intent in QUESTIONS else carried
+            if len(ids)>1 and not named and not ask and phase in ('review','cross') and not re.search(r'\d',part):
+                # Nothing in the words chose a product: the basket is context, not a pack question.
+                s['gave_up']=True
+                return self.unsure(db,s)
             if len(ids)>1:
                 s.update(phase='disambiguate',pending=ids,offered=None)
                 given=quantity(remainder) if not PACK.search(remainder) and not BOX.search(remainder) else None

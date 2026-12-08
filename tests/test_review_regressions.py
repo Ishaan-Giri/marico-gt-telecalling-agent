@@ -647,3 +647,110 @@ class ExplicitConfirmation(RetailerCall):
         self.six_packs_read_back()
         self.turn('haan sahi hai, laga do order', confidence=0.4)
         self.assertIsNone(self.call['outcome'])
+
+
+class DeferredConfirmation(RetailerCall):
+    """9 December review and live calls 46-47: a reply that puts the decision off never places the order.
+    The confirmation check is an allowlist: every word must be approval vocabulary."""
+
+    def six_packs_read_back(self):
+        self.identify()
+        self.turn('Parachute 500 ml 6 packs')
+        self.turn('no')
+        self.readback({'P001': 6})
+
+    def test_putting_the_decision_off_keeps_the_draft_open(self):
+        for words in ('I will confirm once the owner approves', 'Okay, let me check with my partner first',
+                      'ज़रा रुको, मैं अपने मालिक से पूछता हूँ।', 'ठीक है, लेकिन मुझे अपने पार्टनर से पूछना पड़ेगा।',
+                      'haan ruko ek minute', 'theek hai, sochke batata hoon'):
+            with self.subTest(words=words):
+                self.call = self.desk.start('R003')
+                self.six_packs_read_back()
+                self.assertEqual(self.turn(words), HI['held'])
+                self.assertIsNone(self.call['outcome'])
+                self.basket({'P001': 6})
+                # Coming back with a yes earns a fresh read-back; only a yes to that places the order.
+                self.turn('haan sahi hai, laga do order')
+                self.readback({'P001': 6})
+                self.turn('haan', final=True)
+                self.assertEqual(self.call['outcome'], 'ordered')
+
+    def test_a_yes_that_opens_a_complaint_logs_it_and_places_nothing(self):
+        self.six_packs_read_back()
+        self.turn('Yes, I have a complaint')
+        self.assertIsNone(self.call['outcome'])
+        self.assertEqual([k for k, _ in self.tasks()], ['complaint'])
+        self.readback({'P001': 6})
+
+    def test_deferring_to_a_time_books_a_callback_that_carries_the_draft(self):
+        self.six_packs_read_back()
+        self.turn('malik se puchh ke kal batata hoon', final=True)
+        self.assertEqual(self.call['outcome'], 'callback')
+        self.assertEqual(self.orders(), [])
+        (kind, note), = self.tasks()
+        self.assertIn('draft not placed: Parachute Coconut Oil 500 ml × 6', note)
+
+    def test_words_outside_approval_vocabulary_never_confirm(self):
+        from tradecall.agent import confirms_read_back
+        for words in ('I will confirm once the owner approves', 'okay let me check with my partner first',
+                      'yes I have a complaint', 'haan theek hai par owner se puchna', 'ok confirm tomorrow'):
+            with self.subTest(words=words):
+                self.assertFalse(confirms_read_back(words))
+
+
+class LiveCallsNinthDecember(RetailerCall):
+    """Calls 46 and 47, replayed without the language model."""
+
+    def test_haan_kar_do_accepts_a_suggestion_with_or_without_a_comma(self):
+        for words in ('हाँ, कर दो।', 'हाँ कर दो', 'haan, kar do', 'ठीक है, कर दो'):
+            with self.subTest(words=words):
+                self.call = self.desk.start('R042')
+                self.identify('हाँ बोलो')
+                offered = self.call['offered']
+                self.turn(words)
+                self.basket({offered['sku']: offered['qty']})
+
+    def test_an_unclear_turn_with_two_lines_is_not_a_pack_question(self):
+        self.identify()
+        self.turn('Parachute 500 ml 6 packs')
+        self.turn('Livon 50 ml 4 packs')
+        self.turn('bas itna hi')
+        self.assertEqual(self.call['phase'], 'review')
+        reply = self.turn('कुछ समझ नहीं आया भाई')
+        self.assertNotIn('कौन सा पैक', reply)
+        self.basket({'P001': 6, 'P013': 4})
+
+    def test_what_is_my_order_reads_the_draft_back(self):
+        self.identify()
+        self.turn('Parachute 500 ml 6 packs')
+        for words in ('मेरा ऑर्डर क्या था?', "what's my order", 'mera order kya hai'):
+            with self.subTest(words=words):
+                self.turn(words)
+                self.readback({'P001': 6})
+
+    def test_hindi_product_words_are_understood(self):
+        self.identify()
+        self.turn('नहीं')
+        self.turn('कोकोनट ऑयल')
+        self.assertEqual(self.call['phase'], 'disambiguate')
+        self.assertTrue(all('Coconut Oil' in self.catalog.products[k]['Product_Name'] for k in self.call['pending']))
+
+
+class PlannerCannotOverrideNamedProduct(RetailerCall):
+    def test_a_planner_product_the_retailer_did_not_name_is_dropped(self):
+        self.identify()
+        self.turn('नहीं')
+        self.desk.planner = lambda catalog, context: [
+            {'action': 'order', 'items': [{'sku': 'P020', 'qty': 2, 'boxes': False}]}]  # peanut butter
+        self.turn('two bottles of Livon 50 ml')
+        self.assertNotIn('P020', self.call['cart'])
+
+    def test_model_first_leaves_a_deferral_to_the_rules(self):
+        self.identify()
+        self.turn('Parachute 500 ml 6 packs')
+        self.turn('no')
+        asked = []
+        self.desk.planner = lambda catalog, context: asked.append(context) or [{'action': 'yes', 'items': []}]
+        self.assertEqual(self.turn('Okay, let me check with my partner first'), HI['held'])
+        self.assertEqual(asked, [])
+        self.assertIsNone(self.call['outcome'])
