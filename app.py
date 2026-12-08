@@ -134,7 +134,34 @@ class Handler(BaseHTTPRequestHandler):
     do_POST=do_GET
 
 
+def load_env(path):
+    """Read KEY=value lines from a private .env file into the environment.
+
+    A variable already set in the terminal wins. Returns the names loaded, never the values."""
+    loaded=[]
+    try:
+        lines=open(path,encoding='utf-8').read().splitlines()
+    except FileNotFoundError:
+        return loaded
+    for line in lines:
+        line=line.strip()
+        if not line or line.startswith('#') or '=' not in line:
+            continue
+        name,value=line.removeprefix('export ').split('=',1)
+        name,value=name.strip(),value.strip()
+        if len(value)>=2 and value[0]==value[-1] and value[0] in '"\'':
+            value=value[1:-1]
+        if not name.isidentifier() or not value or name in os.environ:
+            continue
+        os.environ[name]=value
+        loaded.append(name)
+    return loaded
+
+
 def main():
+    loaded=load_env(ROOT/'.env')
+    if loaded:
+        print('Loaded from .env: '+', '.join(loaded),flush=True)
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--port',type=int,default=8787)
     parser.add_argument('--db',default=os.environ.get('TRADECALL_DB',str(ROOT/'.runtime'/'desk.sqlite3')))

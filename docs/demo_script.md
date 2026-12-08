@@ -4,7 +4,7 @@ A 10–15 minute live demonstration: one complete order, then the three surprise
 
 ## Before the panel arrives
 
-1. Stop any running server, delete `.runtime/desk.sqlite3*` to reset stock and orders, then run `python3 app.py`. For Sarvam voice, first run `export SARVAM_API_KEY=...` in the same terminal; the server prints “Sarvam speech: on”.
+1. Stop any running server, delete `.runtime/desk.sqlite3*` to reset stock and orders, then run `python3 app.py`. For Sarvam voice, the key must be in `.env` (see the README); the server prints “Sarvam speech: on”.
 2. Open http://127.0.0.1:8787 in Chrome. Allow the microphone when asked.
 3. Choose **R002 · Modern Kirana Store** (Lucknow, Hindi, distributor D001). R001, the outlet named in the brief, is on the do-not-call list. Selecting it and pressing Start call shows the refusal, which is worth a few seconds in the demo.
 4. With Sarvam voice selected, the call is hands-free: speak after each agent reply, then pause. Keep the reply box in view: if the microphone, network or Sarvam fails, type the same line.

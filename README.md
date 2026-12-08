@@ -21,12 +21,14 @@ Options:
 
 To start fresh, stop the server and delete `.runtime/desk.sqlite3*`. That restores the workbook's stock and clears orders, tasks and opt-outs.
 
-**Better Indian-language voice (optional, Sarvam AI).** Create a key at Sarvam, then start the server with it in the environment. Never put the key in a file in this folder.
+**Better Indian-language voice (optional, Sarvam AI).** Create a key at Sarvam and save it in a private `.env` file. That file is git-ignored and readable only by you. The server reads it at start-up:
 
 ```bash
-export SARVAM_API_KEY=your-key   # only in your own terminal
-python3 app.py                   # prints "Sarvam speech: on"
+cp .env.example .env && chmod 600 .env   # once; then put your key after SARVAM_API_KEY=
+python3 app.py                           # prints "Loaded from .env: SARVAM_API_KEY" and "Sarvam speech: on"
 ```
+
+A variable exported in the terminal (`export SARVAM_API_KEY=...`) overrides `.env`. Keys never go in tracked files or in chat. The server prints only the names of the keys it loaded.
 
 The console then defaults to **Sarvam voice**:
 
