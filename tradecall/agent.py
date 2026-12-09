@@ -113,12 +113,43 @@ NOT_THIS_SHOP=re.compile(r"\b(?:not (?:the|a|this|that|my)? ?(?:shop|store|outle
 NEGATION=re.compile(r"\b(?:not|isn't|isnt|aren't|nahi|nahin|nai)\b|नहीं|नही")
 
 
+DEVANAGARI={'क':'k','ख':'k','ग':'g','घ':'g','च':'c','छ':'c','ज':'j','झ':'j','ट':'t','ठ':'t','ड':'d','ढ':'d','ण':'n','त':'t','थ':'t','द':'d','ध':'d','न':'n','प':'p','फ':'f','ब':'b','भ':'b','म':'m','य':'y','र':'r','ल':'l','व':'v','श':'s','ष':'s','स':'s','ह':'h'}
+# Words many outlet names share: on their own they do not name this outlet.
+GENERIC_SHOP={'store','stores','shop','general','kirana','traders','mart','provision','provisions','daily','needs','agency','super','new','city','national','sri'}
+LATIN=[('x','ks'),('sh','s'),('ch','c'),('th','t'),('dh','d'),('bh','b'),('kh','k'),('gh','g'),('ph','f'),('w','v'),('z','j'),('q','k')]
+ANOTHER_SHOP=re.compile(r"^(?:no|nahi|nahin|ji nahi|नहीं|जी नहीं)\b[\s,.]*(?:this is|it's|it is|ye|yeh|यह|ये)\s+(.+)")
+SHOP_WORD=re.compile(r"\b(?:store|stores|shop|medical|general|kirana|traders|agency|mart|provisions?|dukaan|dukan)\b"
+                     r"|दुकान|स्टोर|मेडिकल|किराना|ट्रेडर्स|एजेंसी|मार्ट|प्रोविजन")
+
+
+def skeleton(word):
+    """Consonants only, so "मॉडर्न" and "Modern", "महालक्ष्मी" and "Mahalaxmi" compare equal."""
+    if re.search('[\u0900-\u097f]',word):
+        return ''.join(DEVANAGARI.get(c,'') for c in word).replace('h','')
+    word=word.lower()
+    for a,b in LATIN:
+        word=word.replace(a,b)
+    return re.sub('[aeiouyh]','',word)
+
+
 def denies_shop(t,shop):
     """An explicit denial that this is the named outlet, even after "yes, I can hear you"."""
     if NOT_THIS_SHOP.search(t):
         return True
-    names=[w for w in re.findall(r'[a-z]+',shop.lower()) if len(w)>2]
-    return bool(NEGATION.search(t)) and any(re.search(rf'\b{w}\b',t) for w in names)
+    distinct=[w for w in re.findall(r'[a-z0-9]+',shop.lower()) if w not in GENERIC_SHOP]
+    # A short name ("Om", "Sai") must be said as written; a longer one may be in Devanagari ("मॉडर्न").
+    names={w for w in distinct if len(skeleton(w))<3} | {skeleton(w) for w in distinct if len(skeleton(w))>=3}
+    other=ANOTHER_SHOP.search(t)
+    if other and SHOP_WORD.search(other[1]) and not ({skeleton(w) for w in re.findall(r'[a-z0-9]+|[\u0900-\u097f]+',other[1])}
+                                                     | set(re.findall(r'[a-z0-9]+',other[1]))) & names:
+        return True  # "No, this is Sharma Medical"
+    # The negation must be about the name: "haan Mahalaxmi Mart, maal nahi aaya" affirms the outlet.
+    for clause in re.split(r'\s*[,.;!?।]\s*|\s+(?:but|lekin|par|magar|लेकिन|पर|मगर)\s+',t):
+        words=re.findall(r'[a-z0-9]+|[\u0900-\u097f]+',clause)
+        said=set(words) | {skeleton(w) for w in words if len(skeleton(w))>=3}
+        if NEGATION.search(clause) and names & said:
+            return True
+    return False
 
 
 # What is on the retailer's shelf, not what to send: "I only have 4 packs left", "4 parachute bache hain".
@@ -348,7 +379,7 @@ class Desk:
             return result
 
     def close(self,db,s,kind,key,detail=None):
-        s.update(phase='closed',outcome=kind,pending=[],offered=None)
+        s.update(phase='closed',outcome=kind,pending=[],offered=None,queued=None)
         if detail is not None:
             db.execute('INSERT INTO tasks(call_id,kind,note,created) VALUES(?,?,?,?)',(s['id'],kind,detail,now()))
         if kind=='opt_out':
@@ -357,7 +388,7 @@ class Desk:
 
     def offer_callback(self,s):
         """An ordinary refusal gets one optional callback offer. Opt-outs never reach here."""
-        s.update(phase='callback_offer',pending=[],offered=None,callback_offered=True)
+        s.update(phase='callback_offer',pending=[],offered=None,callback_offered=True,queued=None)
         return say(s,'offer_callback')
 
     def unsure(self,db,s):
@@ -419,6 +450,12 @@ class Desk:
         """Say the basket was updated only if it was: a repeated quantity is read back, not announced."""
         s.update(pending=[],offered=None,unclear=0)
         added=say(s,'added')+' ' if changed else ''
+        queued=s.pop('queued',None)
+        if queued and s['phase']!='closed':
+            # The rest of an earlier sentence ("2 carton Livon and 10 Set Wet"), held while one item was asked about.
+            s['phase']='shopping'
+            rest=self.respond(db,s,' and '.join(queued),None,nested=True)
+            return rest if rest.startswith(say(s,'added')) else added+rest
         if not s['cross_seen']:
             offers=self.cat.offers(db,s['retailer'],s['cart'])
             if offers:
@@ -525,6 +562,28 @@ class Desk:
                 answers.append(say(s,'options',items=', '.join(label(self.cat.products[k]) for k in ids)))
         # Answer first, then let the order part end the turn with its own question.
         return ' '.join(answers+[self.respond(db,s,' '.join(rest),confidence,nested=True)])
+
+    def past_offer(self,s,raw):
+        """The rest of a turn that opens by declining the offered product and goes on to order another one."""
+        clauses=[x for x in re.split(r'\s*[,.;!।]\s*',raw) if x.strip()]
+        offered=set(normalize(s['offered']['name']).split())
+        refusal=set(NO)|{'not','mat','dont',"don't",'nope'}
+        filler={'actually','ji','wo','woh','ye','yeh','that','this','one','thanks','thank','you','chahiye','bhai','want','i'}
+        declined,rest=False,[]
+        for n,x in enumerate(clauses):
+            words=set(normalize(x).split())
+            if any(contains(clean(x),a) for a in LANG_NAMES):
+                continue  # "let me speak in English": the language is already handled
+            if words & refusal and not words-refusal-offered-filler:
+                declined=True
+                continue
+            rest=[y for y in clauses[n:] if not any(contains(clean(y),a) for a in LANG_NAMES)]
+            break
+        rest=' '.join(rest) if declined else ''
+        norm=normalize(rest)
+        if rest and re.search(r'\d',norm) and set(re.findall('[a-z]+',norm))&TERMS:
+            return rest
+        return None
 
     def shelf(self,db,s,raw,confidence):
         """Record a shelf count without touching the basket; then ask what to send.
@@ -728,6 +787,12 @@ class Desk:
             shelf=self.shelf(db,s,raw,confidence)
             if shelf is not None:
                 return shelf
+        if s['verified'] and s['phase'] in ('suggestion','cross') and s['offered']:
+            rest=self.past_offer(s,raw)
+            if rest:
+                # "Nahi, Saffola nahi. Aloe vera ke 5 daal do": the offer is declined and the new item is the order.
+                s.update(phase='shopping',offered=None,pending=[])
+                return self.respond(db,s,rest,confidence,nested=True)
         if s['phase']=='review' and s['cart'] and QUESTION_FORM.search(raw) and (agreement(t)[0] or any(contains(t,c) for c in CONFIRM)) \
                 and not re.search(r'\d',normalize(raw)) and not set(re.findall('[a-z]+',normalize(raw)))&TERMS:
             # "Can you confirm?" asks; it does not approve. Ask the one question that settles it.
@@ -743,7 +808,7 @@ class Desk:
             if s['phase']=='review' and s.get('confirmable',True):
                 return say(s,'place_now')
             return self.review(s)
-        if intent=='decline' and t in NO and s['phase'] in ('suggestion','cross','alternative','repeat'):
+        if intent in ('decline','cancel') and t in NO and s['phase'] in ('suggestion','cross','alternative','repeat'):
             intent=None  # "नहीं चाहिए" to one suggested product declines that product, not the call
         if intent=='complaint' and s['verified']:
             # Log it for a person, then carry on with the order the retailer was placing.
@@ -857,7 +922,13 @@ class Desk:
             return say(s,'discount')+' '+self.resume(s)
         if intent=='summary' or intent is None and s['cart'] and ORDER_QUERY.search(t):
             return self.review(s)
-        if explicit_lang and not any(contains(t,b) for b in ('parachute','saffola','order','livon','nihar','पैराशूट','सफोला')):
+        if explicit_lang and re.search(r'\d',normalize(raw)) and not nested:
+            # "Okay, I'll continue in English. Give me 5 of those": the language is set; the order is the rest.
+            rest=' '.join(x for x in re.split(r'(?<=[.?!।])\s+|\s*,\s*',raw) if x.strip() and not any(contains(clean(x),a) for a in LANG_NAMES))
+            if rest and rest!=raw:
+                return self.respond(db,s,rest,confidence,nested=True)
+        if explicit_lang and not any(contains(t,b) for b in ('parachute','saffola','order','livon','nihar','पैराशूट','सफोला')) \
+                and not re.search(r'\d',normalize(raw)):
             # Switching language must not drop the question the retailer was answering.
             return say(s,'switched')+' '+self.resume(s)
         if SAME.search(t) and not re.search(r'\d',normalize(raw)):
@@ -946,7 +1017,15 @@ class Desk:
             return say(s,'multi')
         staged={}
         converted=[]
-        for part in parts:
+        before_turn=dict(s['cart'])
+        def hold(i,reply):
+            # A question about one item must not lose the others said in the same breath: lines already
+            # understood join the basket, and the rest wait until this question is answered (see after_edit).
+            s['cart'].update(staged)
+            if parts[i+1:]:
+                s['queued']=parts[i+1:]
+            return ' '.join(([say(s,'added')] if s['cart']!=before_turn else [])+converted+[reply])
+        for i,part in enumerate(parts):
             if phase=='disambiguate' and prior:
                 part=self.size_answer(part,prior)  # "50", "50 litre", "50 ke 10" to "which pack: 100 ml or 50 ml?"
             ids,remainder,named=ground(part,self.cat.products,prior)
@@ -971,6 +1050,8 @@ class Desk:
                 narrowed = [k for k in ids if k in prior]
                 if narrowed:
                     ids = narrowed
+            if phase in ('quantity','alternative') and len(ids)>1 and s['pending'] and s['pending'][0] in ids:
+                ids=s['pending'][:1]  # "Only 1 Saffola Gold 1 L available" - "chalo saffola 1 hi de do": that pack
             if not ids:
                 if named or re.search(r'\bp\s*\d+\b',part):
                     s.update(phase='shopping',pending=[],offered=None)
@@ -992,7 +1073,7 @@ class Desk:
                     s['carry_qty']=int(given)  # "Make it 15" -> "which pack?" -> "P009" means 15 of P009.
                 if ask:
                     s['asking']=ask  # "Price of Livon?" -> "50 ml" should still get a price.
-                return say(s,'ambiguous',items=', '.join(label(self.cat.products[k]) for k in ids))
+                return hold(i,say(s,'ambiguous',items=', '.join(label(self.cat.products[k]) for k in ids)))
             sku=ids[0]
             p=self.cat.products[sku]
             if ask:
@@ -1014,10 +1095,10 @@ class Desk:
                 return self.review(s)
             if BOX.search(part):
                 s.update(phase='quantity',pending=[sku],offered=None)
-                return say(s,'boxes')
+                return hold(i,say(s,'boxes'))
             if not named:
                 # An unseen product name must never inherit a previously mentioned SKU.
-                allowable = set('yes okay ok please send give me i we want need take make change it that the to actually from instead revised revise quantity only just of units unit pieces piece packs pack packet packets bottles bottle sachets more add another kar do de dijiye dena bhej bhejo bhejna bhejdo kardo dedo karo oil tel ke ka ki wala wale wali chahiye bhi sirf haan ji small big large chhota chhoti bada badi'.split())
+                allowable = set('yes okay ok please send give me i we want need take make change it that the to actually from instead revised revise quantity only just of units unit pieces piece packs pack packet packets bottles bottle sachets more add another kar do de dijiye dena bhej bhejo bhejna bhejdo kardo dedo karo oil tel ke ka ki wala wale wali chahiye bhi sirf haan ji small big large chhota chhoti bada badi those these them okay'.split())
                 leftovers = set(re.findall('[a-z]+',remainder)) - allowable
                 if leftovers or (not re.search(r'\d',remainder) and phase not in ('disambiguate','quantity')):
                     s['gave_up']=True  # the rules could not place this turn: the model may be consulted
@@ -1051,8 +1132,8 @@ class Desk:
             err=self.validate(db,s,sku,qty)
             if err:
                 if qty is None and self.stock(db,s,sku)>0 and not re.search(r'\d',remainder):
-                    return say(s,'quantity',name=label(p))
-                return ' '.join(converted+[err])  # "10 litre means 10 packs" before "only 6 available".
+                    return hold(i,say(s,'quantity',name=label(p)))
+                return hold(i,err)  # "10 litre means 10 packs" before "only 6 available".
             staged[sku]=qty
             prior=[k for k,v in self.cat.products.items() if v['Product_Name']==p['Product_Name']]
         before=dict(s['cart'])

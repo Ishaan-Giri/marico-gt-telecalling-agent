@@ -44,7 +44,7 @@ PHRASES = {
  'human':"human|इंसान से बात|इन्सान से बात|किसी आदमी से|असली आदमी|सेल्समैन से|मैनेजर से बात|एजेंट से बात|representative|sales rep|speak to a person|agent se baat|insaan se baat|kisi aadmi se baat|salesman se baat|प्रतिनिधि|प्रतिनिधी|প্রতিনিধি|பிரதிநிதி|પ્રતિનિધિ|ప్రతినిధి|ಪ್ರತಿನಿಧಿ|പ്രതിനിധി|ପ୍ରତିନିଧି",
  'discount':"discount|डिस्काउंट|स्कीम|special rate|scheme|extra margin|chhoot|chhut|छूट|सवलत|ছাড়|ரியாயத்து|சலுகை|છૂટ|రాయితీ|ರಿಯಾಯಿತಿ|ഇളവ്|ରିହାତି|ৰেহাই",
  'insight':"competitor|other brand promotion|rival brand|दूसरे ब्रांड|प्रतिस्पर्धी",
- 'decline':"not interested|nothing|nothing today|nothing else|kuch nahi|kuchh nahi|aur kuch nahi|कुछ नहीं|और कुछ नहीं|don't need anything|do not need anything|nothing today|fully stocked|stocked up|no thanks goodbye|kuch nahi chahiye|abhi kuch nahi|nahi chahiye abhi|abhi nahi chahiye|अभी नहीं चाहिए|नको आहे|কিছু লাগবে না|எதுவும் வேண்டாம்|ઓર્ડર નથી|ఆర్డర్ వద్దు|ಆರ್ಡರ್ ಬೇಡ|ഓർഡർ വേണ്ട|ଅର୍ଡର ଦରକାର ନାହିଁ",
+ 'decline':"not interested|nothing|nothing today|nothing else|kuch nahi|kuchh nahi|aur kuch nahi|कुछ नहीं|और कुछ नहीं|don't need anything|do not need anything|nothing today|fully stocked|stocked up|no thanks goodbye|kuch nahi chahiye|abhi kuch nahi|nahi chahiye abhi|abhi nahi chahiye|अभी नहीं चाहिए|order nahi dena|order nahi karna|order nahi dunga|abhi order nahi|aaj order nahi|ऑर्डर नहीं देना|ऑर्डर नहीं करना|अभी ऑर्डर नहीं|आज ऑर्डर नहीं|नको आहे|কিছু লাগবে না|எதுவும் வேண்டாம்|ઓર્ડર નથી|ఆర్డర్ వద్దు|ಆರ್ಡರ್ ಬೇಡ|ഓർഡർ വേണ്ട|ଅର୍ଡର ଦରକାର ନାହିଁ",
  'summary':"review|बस इतना ही|बस इतना|बस इतना ही चाहिए|read back|readback|checkout|check out|summary|that's all|that is all|place my order|finish order|total batao|total bata do|total kitna|order sunao|order batao|bas itna hi|bas itna|ऑर्डर सुनाओ|कुल बताओ|सारांश|হিসাব|மொத்தம்|કુલ|మొత్తం|ಒಟ್ಟು|ആകെ|ମୋଟ|মুঠ",
  'repeat':"unclear|फिर से बोलिए|दोबारा बोलिए|समझ नहीं आया|could not hear|can't hear|repeat please|samajh nahi aaya|phir se bolo|dobara bolo|सुनाई नहीं|दोहराइए",
  'price':"price|रेट|रेट क्या|क्या रेट|कितने का|कितने की|प्राइस|एमआरपी|cost|mrp|billing rate|how much does|what rate|daam|dam kya|rate kya|kya rate|ka rate|rate batao|kitne ka|kitne ki|keemat|kimat|bhav|भाव|दाम|कीमत|किंमत|দাম|விலை|ભાવ|ధర|ದರ|വില|ଦର",
@@ -71,7 +71,9 @@ def ngrams(s):
 # "you sent Saffola Active instead of Gold"). "Wrong" alone may be an in-call correction,
 # so it counts only next to a word about what was delivered.
 DEFECT = re.compile(r"\b(?:damaged|broken|leak(?:ing|ed|y)?|torn|expired|defective|spoil(?:t|ed)|tampered"
-                    r"|phat[aei]|t(?:oo|u)t[aei]|kharab)\b|फट[ाेी]|टूट[ाेी]|खराब|लीक")
+                    r"|phat[aei]|t(?:oo|u)t[aei]|kharab|returned|dented|pichk[aei]|expiry nikal\w*"
+                    r"|seal (?:khul[aei]|t(?:oo|u)t[aei]|broken|open)\w*|(?:customer|grahak)\w* (?:ne )?wapas)\b"
+                    r"|फट[ाेी]|टूट[ाेी]|खराब|लीक|सील (?:खुल|टूट)|(?:ग्राहक|कस्टमर)\S* (?:ने )?वापस")
 SHORT = re.compile(r"\b(?:kam (?:aay|ay|mil|diy)[aei]|less quantity|(?:received|got|sent) less|short (?:supply|delivered)"
                    r"|not delivered|never (?:arrived|came|delivered)|did(?:n't| not) (?:arrive|come|get delivered)"
                    r"|nahi?n? (?:aay|pahunch|pahuch)[aei])\b|कम (?:आय|मिल)|नहीं (?:आय|पहुँच|पहुंच)")
@@ -194,9 +196,13 @@ def normalize(text):
     text = re.sub(r'(?<!\S)(कर|दे|भेज|हटा|निकाल|रख|लिख|बता|लगा)\s+दो(?![^\s,.!?।;:])', r'\1दो', text)
     text = re.sub(r'(?<!\S)do(?=\s+(?:pack|packs|packet|packets|piece|pieces|peti|dabba|bottle|bottles|litre|liter|kg)\b)', '2', text)
     text = re.sub(r'(?<!\S)(ke|ka|ki)\s+do(?!\S)', r'\1 2', text)
+    # "the aloe vera one", "that big one": a pronoun, not the number 1.
+    text = re.sub(r"\b((?:the|that|this)\s+(?:[\w-]+\s+){1,3}?)one\b(?!\s*(?:litre|liter|ltr|kg|ml|g|gram|grams|pack|packs|packet|packets|piece|pieces|dozen|box|carton))",
+                  r'\1', text)
     text = ' '.join(WORDS.get(token,token) for token in re.findall(r"[^\s,!?।;:]+",text))
     # English puts the wanted number first ("make it 20, not 15", "20 instead of 15").
-    text = re.sub(r'(?<!\S)(\d+)\s+(?:not|instead of|rather than)\s+\d+(?!\S)', r'\1', text)
+    text = re.sub(r'(?<!\S)(\d+)(\s+(?:packs?|pieces?|units?|bottles?|packets?|of (?:those|these|them|it)))?\s+(?:not|instead of|rather than)\s+\d+(?!\S)',
+                  r'\1\2', text)
     text = re.sub(r'(?<!\S)(?:not|instead of)\s+\d+\s+(?:(?:packs?|pieces?|units?|bottles?|packets?)\s+)?(?:but\s+|make it\s+|make\s+)?(?=\d+(?:\s|$))', '', text)
     # Hindi puts it last ("15 ki jagah 20", "10 nahi, 12 kar do"), as does a spoken self-correction ("15, no, 20").
     text = re.sub(r'(?<!\S)\d+\s+(?:ki jagah|ke bajaye|ke bajay|ke badle|की जगह|के बजाय|के बदले)\s+(\d+)(?!\S)', r'\1', text)

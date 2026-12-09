@@ -3,7 +3,10 @@
 Each failed before the fix: some silently changed the order's meaning, some ended
 the call too early. The rule throughout: when unsure, ask, and leave the basket alone.
 """
+from contextlib import closing
+
 from tests.call_case import RetailerCall
+from tradecall.data import connect
 from tradecall.languages import TEXT
 
 HI = TEXT['Hindi']
@@ -934,3 +937,66 @@ class LiveCallR019(RetailerCall):
                     self.assertEqual(self.call['transcript'][-1]['text'], HI['place_now'])
                     self.turn('haan', final=True)
                 self.assertEqual(self.call['outcome'], 'ordered')
+
+
+class GateRehearsalNinthDecember(RetailerCall):
+    """Findings from the 12-call gate rehearsal on 9 December (typed, not spoken)."""
+
+    def test_a_boxes_question_keeps_the_rest_of_the_sentence(self):
+        # "Livon ke 2 carton aur Set Wet ke 10": Set Wet was lost while the boxes were asked about.
+        self.call = self.desk.start('R063')
+        self.identify()
+        self.turn('livon serum 50 ml ke 2 carton aur set wet deodorant ke 10 piece')
+        self.assertEqual(self.call['transcript'][-1]['text'], HI['boxes'])
+        self.turn('11 packet')
+        self.assertEqual(self.call['cart'], {'P013': 11, 'P015': 10})
+
+    def test_a_stock_limit_keeps_the_lines_already_understood(self):
+        with closing(connect(self.path)) as db, db:
+            db.execute("UPDATE stock SET units=1 WHERE distributor='D001' AND sku='P006'")
+        self.identify()
+        self.turn('livon 50 ml ke 13, aur saffola gold 1 litre ke 5')
+        self.assertEqual(self.call['cart'], {'P013': 13})
+        self.assertEqual(self.call['pending'], ['P006'])
+        self.turn('chalo saffola 1 hi de do')  # the pack just discussed, not "which Saffola?"
+        self.assertEqual(self.call['cart'], {'P013': 13, 'P006': 1})
+
+    def test_declining_the_offer_and_ordering_another_product_in_one_turn(self):
+        for words in ('No, not Saffola. Actually let me speak in English. Add 5 packs of the aloe vera one also.',
+                      'nahi saffola nahi, aloe vera ke 5 daal do'):
+            with self.subTest(words=words):
+                self.call = self.desk.start('R002')
+                self.identify()
+                self.turn('parachute 500 ml ke 10 packet bhej do')
+                self.assertEqual(self.call['phase'], 'cross')
+                self.turn(words)
+                self.assertEqual(self.call['cart'], {'P001': 10, 'P005': 5})
+
+    def test_a_delivery_problem_without_the_word_complaint_is_logged(self):
+        self.call = self.desk.start('R007')
+        self.identify()
+        self.turn('pichhle hafte jo saffola gold 5 litre bheja tha, uske do can ka seal khula hua tha, customer wapas de gaye')
+        self.assertEqual([kind for kind, _ in self.tasks()], ['complaint'])
+        self.assertEqual(self.call['cart'], {})
+
+    def test_refusing_to_order_today_offers_a_callback(self):
+        self.call = self.desk.start('R083')
+        self.identify()
+        self.turn('nahi ji abhi order nahi dena')
+        self.assertEqual(self.call['phase'], 'callback_offer')
+
+    def test_identity_denials_in_devanagari_or_naming_another_shop_end_the_call(self):
+        for words in ('हाँ बोलिए लेकिन यह मॉडर्न किराना नहीं है', 'No, this is Sharma Medical'):
+            with self.subTest(words=words):
+                self.call = self.desk.start('R002')
+                self.turn(words)
+                self.assertEqual(self.call['outcome'], 'wrong_contact')
+                self.assertNotIn('Parachute', self.call['transcript'][-1]['text'])
+
+    def test_a_problem_said_after_confirming_the_shop_is_not_a_denial(self):
+        self.call = self.desk.start('R063')
+        for words in ('haan mahalaxmi mart, store pe koi nahi hai abhi', 'haan mahalaxmi mart, pichla maal nahi aaya'):
+            with self.subTest(words=words):
+                self.call = self.desk.start('R063')
+                self.turn(words)
+                self.assertNotEqual(self.call['outcome'], 'wrong_contact')
