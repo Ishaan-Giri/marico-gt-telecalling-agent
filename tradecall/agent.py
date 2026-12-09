@@ -684,7 +684,11 @@ class Desk:
         clauses=re.split(r'\s*[,;.!?।]\s*|\s+(?:but|lekin|magar|लेकिन|मगर)\s+',clean(heard))
         norm=normalize(' , '.join(x for x in clauses if x.strip() and not complaint_like(x)) or heard)
         numbers={int(n) for n in re.findall(r'\d+',norm)}
-        sizes=[(Decimal(m[1])*(1000 if m[2] in ('litre','kg') else 1)) for m in PACK.finditer(norm)]
+        # A number said as a size ("1 litre") is not a quantity: "saffola gold 1 litre 5" is 5 packs of 1 litre.
+        counts={int(n) for n in re.findall(r'\d+',PACK.sub(' ',norm))}
+        size_of=lambda text:{Decimal(m[1])*(1000 if m[2] in ('litre','kg') else 1) for m in PACK.finditer(text)}
+        sizes=list(size_of(norm))
+        parts=[x for x in re.split(r'\s+(?:and|aur|और)\s+|\s*[;,]\s*',norm) if x.strip()]
         rows=self.cat.history[s['retailer']]
         terms=lambda k:set(normalize(self.cat.products[k]['Product_Name']).split())&TERMS
         # Each product the retailer named, part by part ("2 Livon 50 ml aur 3 peanut butter").
@@ -692,6 +696,12 @@ class Desk:
         for item in action['items']:
             sku=item['sku']
             p=self.cat.products[sku]
+            own=[x for x in parts if terms(sku)&set(re.findall('[a-z]+',x))]
+            said=set().union(*(size_of(x) for x in own))
+            own_counts={int(n) for x in own for n in re.findall(r'\d+',PACK.sub(' ',x))}
+            pack=Decimal(str(volume(p)))
+            if said and pack not in said and not (item.get('qty') and item['qty']*pack in said):
+                return None  # the retailer said this product's size, and it is another pack: the words win
             if named and not any(terms(sku)&n and len(terms(sku)&n)==max(len(terms(k)&n) for k in self.cat.products) for n in named):
                 # The words name another product ("Livon 50 ml" proposed as peanut butter): the words win.
                 # Dropping the action hands the turn back to the rules.
@@ -705,7 +715,7 @@ class Desk:
             mentioned=bool(terms(sku)&set(re.findall('[a-z]+',norm)))
             # A product word the rules do not know ("nariyal tel wala 500 ka 10"): the model may translate it
             # only when the retailer also said this pack's size and the quantity.
-            evidenced=item.get('qty') in numbers and int(Decimal(p['Pack_Size'].split()[0])) in numbers
+            evidenced=item.get('qty') in counts and int(Decimal(p['Pack_Size'].split()[0])) in numbers
             sibling=any(k in known for k in family)  # "the smaller one" while another pack of it is open
             # No product in the words ("chhe aur bhej do"): only the product the agent just asked about, or with no
             # open question the basket's only line. Another basket line or the model's own pick is a guess.
@@ -720,7 +730,8 @@ class Desk:
                     return None
                 return {'action':'clarify','kind':'pack','items':[{'sku':k} for k in family]}
             qty=item.get('qty')
-            if qty is not None and qty not in numbers and not any(qty*Decimal(str(volume(p)))==v for v in sizes):
+            # A total volume is the quantity ("10 litre" of the 1-litre pack) only when no count was said for it.
+            if qty is not None and qty not in counts and (own_counts or not any(qty*pack==v for v in sizes)):
                 item['qty']=None  # a number the retailer did not say: ask for it
         return action
 

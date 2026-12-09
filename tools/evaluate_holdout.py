@@ -13,12 +13,12 @@ Two runners:
   "yes" to the identity check, or "no" to an optional product offer. It never confirms an order,
   never invents content, and inserts at most three replies per call.
 
-    python3 tools/evaluate_holdout.py [retailer-holdout-v1.json] [--rules-only] [--follow-cues]
+    python3 tools/evaluate_holdout.py [retailer-holdout-v1.json] [--rules-only] [--follow-cues] [--default-only]
+    TRADECALL_LLM=gemini python3 tools/evaluate_holdout.py   # the same comparison with Gemini
 """
 import json
 import os
 import re
-import urllib.request
 import sys
 import tempfile
 import time
@@ -29,7 +29,7 @@ from uuid import uuid4
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from tradecall import model, sarvam  # noqa: E402
+from tradecall import model  # noqa: E402
 from tradecall.agent import Desk  # noqa: E402
 from tradecall.data import Catalog, connect, initialize  # noqa: E402
 
@@ -84,14 +84,8 @@ describes, if the line itself answers what the agent asked, or if you are unsure
     if 'no' in allowed:
         question += "\nAnswer NO if the agent is offering an optional product that the cue and line do not mention, so the retailer would first decline it."
     question += '\nReply with one word: ' + ', '.join(a.upper() for a in allowed) + '.'
-    body = {'model': model.NAME, 'temperature': 0, 'max_tokens': 20, 'reasoning_effort': None,
-            'messages': [{'role': 'user', 'content': question}]}
-    request = urllib.request.Request(model.URL, json.dumps(body).encode(), method='POST',
-                                     headers={'api-subscription-key': sarvam.key(), 'Content-Type': 'application/json'})
-    try:
-        with urllib.request.urlopen(request, timeout=10) as response:
-            word = json.loads(response.read())['choices'][0]['message'].get('content') or ''
-    except Exception:
+    word = model._ask(model.body(question, 20), 10)
+    if word is None:
         return 'say'
     found = re.findall(r'[a-z]+', word.lower())
     return next((w for w in found if w in allowed), 'say')
@@ -201,25 +195,28 @@ def main():
     load_env()
     catalog = Catalog()
     follow = '--follow-cues' in sys.argv
-    if follow and not sarvam.available():
-        sys.exit('--follow-cues needs a Sarvam key for the blind evaluator.')
+    if follow and not model.available():
+        sys.exit('--follow-cues needs a model key (Sarvam or Gemini) for the blind evaluator.')
     runner = 'cue-following runner' if follow else 'fixed script'
     rules, _ = evaluate(catalog, cases, None, follow)
     report(f'Rules only, {runner}', rules, [])
     if '--rules-only' in sys.argv:
         return
     if not model.available():
-        print('\nNo Sarvam key: the model run was skipped.')
+        print('\nNo model key (Sarvam or Gemini): the model run was skipped.')
         return
-    for name, ask in understanding_modes():
+    modes = list(understanding_modes())
+    if '--default-only' in sys.argv:  # fewer model calls, e.g. on a free-tier key
+        modes = modes[1:2]
+    for name, ask in modes:
         with_model, calls = evaluate(catalog, cases, ask, follow)
         report(f'{name}, {runner}', with_model, calls)
 
 
 def understanding_modes():
-    yield f'Rules + {model.NAME} fallback', model.interpret
-    yield f'Rules + {model.NAME} fallback, compound turns read whole (default)', (model.interpret, None, model.plan)
-    yield f'{model.NAME} model-first (fallback kept)', (model.interpret, model.plan)
+    yield f'Rules + {model.name()} fallback', model.interpret
+    yield f'Rules + {model.name()} fallback, compound turns read whole (default)', (model.interpret, None, model.plan)
+    yield f'{model.name()} model-first (fallback kept)', (model.interpret, model.plan)
 
 
 if __name__ == '__main__':

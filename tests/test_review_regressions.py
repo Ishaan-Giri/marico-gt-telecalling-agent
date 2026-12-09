@@ -1037,6 +1037,23 @@ class CompoundTurns(RetailerCall):
         self.assertIn('Basket: empty', self.asked[0])
         self.assertEqual(self.orders(), [])               # still needs the read-back and a yes
 
+    def test_a_size_number_is_not_a_quantity(self):
+        # sarvam-105b, live, 9 Dec, as the fallback: "saffola gold 1 litre 5" read as 5 of the 5-litre pack and
+        # 1 of the 1-litre. The said size names the 1-litre pack and "1" is its size, so the reading is refused
+        # and the rules keep the turn; a correct reading (5 of the 1-litre pack) is kept.
+        said = 'tel rees raha tha poora carton chipchipa ho gaya, aur saffola gold 1 litre 5 bhej do'
+        self.identify()
+
+        def fallback(*reading):
+            self.desk.model = lambda catalog, context: {'action': 'order', 'items': list(reading),
+                                                        'kind': '', 'when': '', 'language': ''}
+        fallback({'sku': 'P007', 'qty': 5, 'boxes': False}, {'sku': 'P006', 'qty': 1, 'boxes': False})
+        self.turn(said)
+        self.basket({})
+        fallback({'sku': 'P006', 'qty': 5, 'boxes': False})
+        self.turn(said)
+        self.basket({'P006': 5})
+
     def test_a_product_named_only_in_the_complaint_is_not_ordered(self):
         self.start_r007()
         self.turn('nahi')                                  # nothing is being discussed now

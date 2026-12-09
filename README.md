@@ -41,6 +41,8 @@ The console then defaults to **Sarvam voice**:
 
 **Language model (optional, uses the same Sarvam key).** When the rules cannot make sense of a turn, the server asks Sarvam's `sarvam-105b` (reasoning off, about 0.4 s) what the retailer meant. A turn that says several things at once (a shelf count, an order and a complaint) goes to the model whole, with the open question and the basket, and it lists each action. The rules check every action as if the retailer had said it in plain words: the product and number must be in the retailer's words or be the one being asked about, then stock, price and the read-back apply as usual. It cannot change prices or stock, and it cannot place an order: a confirmation it reads gets a fresh read-back. Start with `--no-model` for rules only, or `--understanding model-first` to let the model plan most turns (an experiment: on the held-out set it did not beat the fallback and adds about 0.5 s a turn). The server prints `Language model: on` or `off`. On a held-out set of 12 retailer conversations written by someone else and never read during development, rules alone end 2 of 12 cases in exactly the expected state (orders, lines, total and follow-up tasks); rules plus the model end 4 of 12 (the same 4 with compound turns read whole, 9 Dec). Follow-up tasks are right in 12 of 12 instead of 9. Neither places a wrong order. Model calls took 0.36 s on average (0.48 s at most). To re-score: `python3 tools/evaluate_holdout.py` (prints counts only, never the conversations).
 
+**Gemini as an alternative model (optional).** Set `GEMINI_API_KEY` in `.env` and start with `python3 app.py --llm gemini` (or `TRADECALL_LLM=gemini`); `GEMINI_MODEL` picks the model (default `gemini-2.5-flash`). Speech stays with Sarvam. Measured on the same held-out set (9 Dec, default mode, no wrong orders in any run): sarvam-105b 4/12 at 0.60 s a call; gemini-2.5-flash 2/12 within the 3 s budget a live call allows (1.8 s mean, many calls cut off), and 4/12, the same cases, only when given 10 s (5.5 s mean); gemini-2.5-flash-lite 2/12, no better than rules alone, at 0.3 s. So Sarvam stays the default and Gemini is a tested backup provider. To compare: `TRADECALL_LLM=gemini python3 tools/evaluate_holdout.py --default-only`.
+
 **Voice notes.** Chrome's speech recognition needs an internet connection. Typing always works. If Chrome has no voice for a language, the server's eSpeak NG voice is used where it is installed. The optional offline English recogniser needs `pip install --target .runtime/voice -r requirements-voice.txt`.
 
 ## Test it
@@ -49,7 +51,7 @@ The console then defaults to **Sarvam voice**:
 python -B -m unittest discover -s tests -v
 ```
 
-205 tests run in about 30 seconds against a fresh copy of the workbook. No microphone, network or API key is needed. They cover:
+214 tests run in about 35 seconds against a fresh copy of the workbook. No microphone, network or API key is needed. They cover:
 
 - **The workbook's 19 call scenarios** (CS01–CS19).
 - **Ten interruption cases in English, Devanagari Hindi and Hinglish.** The retailer interrupts, corrects, declines or asks a side question, and the basket and the open question must survive (I1–I10).

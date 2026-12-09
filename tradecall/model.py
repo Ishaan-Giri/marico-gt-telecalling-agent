@@ -4,8 +4,12 @@ The model never talks to the retailer and never changes the order. It reads one 
 with the call's context and names a single structured action (an order line, yes, a price
 question, a callback...). `canonical` turns that action into a plain phrase the rules already
 understand, and the rules then validate it exactly as if the retailer had said it: stock,
-prices, read-back and confirmation stay with the application. Used only when a Sarvam key is
+prices, read-back and confirmation stay with the application. Used only when a model key is
 set and the server is started with the model on; tests and the no-key demo never call it.
+
+Two hosted models, both through an OpenAI-style chat-completions API, chosen by TRADECALL_LLM:
+sarvam (sarvam-105b, SARVAM_API_KEY) or gemini (GEMINI_MODEL, default gemini-2.5-flash,
+GEMINI_API_KEY). Unset: Sarvam when its key is set, else Gemini. Speech stays with Sarvam either way.
 """
 import json
 import os
@@ -18,8 +22,8 @@ from . import sarvam
 from .data import label
 
 URL = 'https://api.sarvam.ai/v1/chat/completions'
-NAME = os.environ.get('TRADECALL_MODEL', 'sarvam-105b')
-TIMEOUT = 3  # whole-call budget in seconds; past it the rules answer alone
+GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'
+TIMEOUT = float(os.environ.get('TRADECALL_MODEL_TIMEOUT', '3'))  # whole-call budget in seconds; past it the rules answer alone
 
 ACTIONS = {
     'order': 'states products and/or quantities to add or change. qty is the TOTAL packs wanted for that SKU. '
@@ -50,6 +54,39 @@ ACTIONS = {
 }
 
 
+def gemini_key():
+    return os.environ.get('GEMINI_API_KEY', '').strip()
+
+
+def provider():
+    """'sarvam' or 'gemini': TRADECALL_LLM if set, else Sarvam when its key is set, else Gemini."""
+    chosen = os.environ.get('TRADECALL_LLM', '').strip().lower()
+    if chosen in ('sarvam', 'gemini'):
+        return chosen
+    return 'gemini' if gemini_key() and not sarvam.available() else 'sarvam'
+
+
+def name():
+    if provider() == 'gemini':
+        return os.environ.get('GEMINI_MODEL', '').strip() or 'gemini-2.5-flash'
+    chosen = os.environ.get('TRADECALL_MODEL', '').strip()
+    return chosen if chosen and chosen.lower() != 'off' else 'sarvam-105b'
+
+
+def body(content, max_tokens):
+    """A chat-completions request with temperature 0 and thinking off (or as low as the model allows)."""
+    if provider() == 'gemini':
+        # 'none' turns thinking off on 2.5 Flash; models that cannot turn it off need GEMINI_REASONING=low,
+        # and their thinking tokens count against max_tokens, so leave room for them.
+        effort = os.environ.get('GEMINI_REASONING', '').strip() or 'none'
+        return {'model': name(), 'temperature': 0, 'reasoning_effort': effort,
+                'max_tokens': max_tokens if effort == 'none' else max_tokens + 2048,
+                'messages': [{'role': 'user', 'content': content}]}
+    # Reasoning off: with it on, sarvam-105b took 3-7 s and sometimes spent every token thinking.
+    return {'model': name(), 'temperature': 0, 'max_tokens': max_tokens, 'reasoning_effort': None,
+            'messages': [{'role': 'user', 'content': content}]}
+
+
 def _ask(body, timeout):
     """The reply text, or None if the model fails or takes longer than `timeout` seconds in total.
 
@@ -58,8 +95,12 @@ def _ask(body, timeout):
     result = {}
 
     def call():
-        request = urllib.request.Request(URL, json.dumps(body).encode(), method='POST',
-                                         headers={'api-subscription-key': sarvam.key(), 'Content-Type': 'application/json'})
+        if provider() == 'gemini':
+            url, auth = GEMINI_URL, {'Authorization': 'Bearer ' + gemini_key()}
+        else:
+            url, auth = URL, {'api-subscription-key': sarvam.key()}
+        request = urllib.request.Request(url, json.dumps(body).encode(), method='POST',
+                                         headers={**auth, 'Content-Type': 'application/json'})
         try:
             with urllib.request.urlopen(request, timeout=timeout) as response:
                 result['content'] = json.loads(response.read())['choices'][0]['message'].get('content') or ''
@@ -72,7 +113,9 @@ def _ask(body, timeout):
 
 
 def available():
-    return sarvam.available() and os.environ.get('TRADECALL_MODEL', '').lower() != 'off'
+    if os.environ.get('TRADECALL_MODEL', '').lower() == 'off':
+        return False
+    return bool(gemini_key()) if provider() == 'gemini' else sarvam.available()
 
 
 def prompt(catalog, context):
@@ -96,10 +139,7 @@ Call so far:
 
 def interpret(catalog, context, timeout=TIMEOUT):
     """The model's action for this turn as a dict, or None if it is unavailable or unsure."""
-    # Reasoning off: with it on, sarvam-105b took 3-7 s and sometimes spent every token thinking.
-    body = {'model': NAME, 'temperature': 0, 'max_tokens': 300, 'reasoning_effort': None,
-            'messages': [{'role': 'user', 'content': prompt(catalog, context)}]}
-    content = _ask(body, timeout)
+    content = _ask(body(prompt(catalog, context), 300), timeout)
     return parse(catalog, content) if content is not None else None
 
 
@@ -190,9 +230,7 @@ Call so far:
 
 def plan(catalog, context, timeout=TIMEOUT):
     """A list of validated actions for this turn, or None (then the rules take the turn)."""
-    body = {'model': NAME, 'temperature': 0, 'max_tokens': 400, 'reasoning_effort': None,
-            'messages': [{'role': 'user', 'content': plan_prompt(catalog, context)}]}
-    content = _ask(body, timeout)
+    content = _ask(body(plan_prompt(catalog, context), 400), timeout)
     return parse_plan(catalog, content) if content is not None else None
 
 
