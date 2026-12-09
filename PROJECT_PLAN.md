@@ -30,7 +30,7 @@ Results after the 8 December conversation fixes and the surprise-scenario rehear
 | [Review regressions](tests/test_review_regressions.py) | 63 | 0 | Added 8 Dec night: wordings from the project review, the live voice sessions and the independent reviews of 84d58ae and 14bac72 (see below). |
 | [Language-model fallback](tests/test_review_regressions.py) | 7 | 0 | With a stand-in model: asked only when the rules give up and never for low-confidence speech, its reading validated by the rules (stock included), a yes it reads never places an order, follow-ups keep the retailer’s words. |
 | [Model-first and explicit confirmation](tests/test_review_regressions.py) | 14 | 0 | Model-first with a stand-in planner (9: multi-action turns, unsupported packs and unsaid quantities asked, stock still checked, explicit confirmation and opt-outs bypass the model); confirmations with more words (5). |
-| **Total** | **181** | **0** | **182 independently runnable text scenarios** (plus 32 speech, streaming, key-loading and model-provider tests: 214 overall). Every turn of every scenario also checks that “updated” is said only when the basket changed. |
+| **Total** | **181** | **0** | **188 independently runnable text scenarios** (plus 32 speech, streaming, key-loading and model-provider tests: 220 overall). Every turn of every scenario also checks that “updated” is said only when the basket changed. |
 
 These scripts were visible while the fixes were made, so they show the agent meets its stated behaviour, not how it handles wordings nobody has tried. The held-out evaluation that would measure that is deferred to the roadmap.
 
@@ -208,6 +208,8 @@ The held-out set is being kept from the developer: `retailer-holdout-v1.json` is
 4. Update B–E, rebuild the PDF, rehearse all six surprise scenarios by voice, and record a backup demo video.
 
 ## Plan for 10 December (final day)
+
+**Fixed first (10 Dec, reported by the reviewer on the current build): wrong-shop disclosure.** “Yes, I work next door. You’ve reached the shop opposite Modern Kirana Store.” was verified because the turn opened with yes, and the agent read out the shop’s last purchase. Now a turn that leaves the listener unclear (next door, opposite, neighbour, across the road, not sure, maybe; bagal, padosi, saamne, dusri dukaan, shayad, pata nahi; बगल, पड़ोसी, सामने, शायद, पता नहीं), or a yes that only the language model heard, gets one direct question in the call’s language (new prompt in 11 languages). Only the retailer’s own plain yes verifies; no closes the call as a wrong contact; a second unclear answer gets one callback offer. 6 tests check both the verification flag and what the retailer hears (no product, number or past order); 5 of them failed on the previous build. Replayed through the live server: the direct question, then history only after “Yes, this is Modern Kirana Store.” 220 tests.
 
 Agreed on 9 December at 22:30 IST, when the deadline moved to the end of 10 December. Code changes stop at the freeze; after it, only slides, packaging and the video.
 

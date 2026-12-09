@@ -1115,3 +1115,66 @@ class CompoundTurns(RetailerCall):
         self.read(self.complaint(), {'action': 'order', 'items': [{'sku': 'P018', 'qty': 9, 'boxes': False}]})
         reply = self.turn(self.SAID)
         self.assertTrue(reply.rstrip().endswith('?'), reply)
+
+
+class UnclearListener(RetailerCall):
+    """Reported on the current build, 10 Dec: "Yes, I work next door. You've reached the shop opposite Modern
+    Kirana Store." was taken as the outlet's yes, and the agent read out what the shop bought last time.
+    When who is listening is unclear, the agent asks one direct question before saying anything about the outlet."""
+
+    SHOP = 'Modern Kirana Store'   # R002, the call every test here starts with
+
+    def assert_nothing_disclosed(self, reply):
+        self.assertFalse(self.call['verified'])
+        self.assertEqual((self.call['cart'], self.call['pending'], self.call.get('offered')), ({}, [], None))
+        # What the retailer hears: no product, no pack count, no "days ago", no past order.
+        for product in self.catalog.products.values():
+            self.assertNotIn(product['Product_Name'], reply)
+        self.assertNotRegex(reply, r'\d')
+        language = TEXT[self.call['language']]
+        for key in ('history', 'previous', 'need'):
+            self.assertNotIn(language[key].split('{')[0].strip(), reply)
+
+    def direct_question(self):
+        return TEXT[self.call['language']]['who_check'].format(shop=self.SHOP)
+
+    def test_works_next_door_is_asked_directly_then_a_plain_yes_verifies(self):
+        reply = self.turn("Yes, I work next door. You've reached the shop opposite Modern Kirana Store.")
+        self.assert_nothing_disclosed(reply)
+        self.assertEqual(reply, self.direct_question())
+        reply = self.turn('Yes, this is Modern Kirana Store.')
+        self.assertTrue(self.call['verified'])
+        self.assertNotEqual(reply, self.direct_question())
+
+    def test_no_to_the_direct_question_ends_the_call_without_disclosure(self):
+        self.turn("Yes, I work next door. You've reached the shop opposite Modern Kirana Store.")
+        reply = self.turn('No.')
+        self.assert_nothing_disclosed(reply)
+        self.assertEqual(self.call['outcome'], 'wrong_contact')
+        self.assertEqual([kind for kind, _ in self.tasks()], ['wrong_contact'])
+
+    def test_still_unclear_after_the_direct_question_offers_a_callback_only(self):
+        self.turn('haan ji, main bagal wali dukaan se bol raha hoon')
+        self.assertEqual(self.call['transcript'][-1]['text'], self.direct_question())
+        reply = self.turn('main bas padosi hoon, malik bahar gaye hain')
+        self.assert_nothing_disclosed(reply)
+        self.assertEqual(self.call['phase'], 'callback_offer')
+
+    def test_unsure_in_hindi_is_asked_directly(self):
+        reply = self.turn('हाँ, शायद, मैं सामने वाली दुकान से हूँ')
+        self.assert_nothing_disclosed(reply)
+        self.assertEqual(reply, self.direct_question())
+
+    def test_a_yes_heard_only_by_the_model_never_verifies(self):
+        # An identity answer the rules cannot place goes to the model; its "yes" is not the retailer's own.
+        self.desk.model = lambda catalog, context: {'action': 'yes', 'items': [], 'kind': '', 'when': '', 'language': ''}
+        reply = self.turn('dukaan pe aaj bheed hai')
+        self.assert_nothing_disclosed(reply)
+        self.assertEqual(reply, self.direct_question())
+        self.turn('हाँ जी, यही दुकान है')
+        self.assertTrue(self.call['verified'])
+
+    def test_a_plain_yes_still_verifies_at_once(self):
+        reply = self.turn('हाँ जी, बताइए')
+        self.assertTrue(self.call['verified'])
+        self.assertNotEqual(reply, self.direct_question())

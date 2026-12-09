@@ -115,6 +115,12 @@ NEGATION=re.compile(r"\b(?:not|isn't|isnt|aren't|nahi|nahin|nai)\b|नहीं|
 
 DEVANAGARI={'क':'k','ख':'k','ग':'g','घ':'g','च':'c','छ':'c','ज':'j','झ':'j','ट':'t','ठ':'t','ड':'d','ढ':'d','ण':'n','त':'t','थ':'t','द':'d','ध':'d','न':'n','प':'p','फ':'f','ब':'b','भ':'b','म':'m','य':'y','र':'r','ल':'l','व':'v','श':'s','ष':'s','स':'s','ह':'h'}
 # Words many outlet names share: on their own they do not name this outlet.
+# The listener may not be the outlet, even after "yes": "I work next door", "the shop opposite", "padosi hoon",
+# "shayad". Such a turn gets one direct question before anything about the outlet is said.
+UNSURE_WHO=re.compile(r"\b(?:next ?door|neighbou?rs?|opposite|across the (?:road|street)|beside|adjacent|nearby (?:shop|store)|"
+                      r"(?:shop|store) (?:near|next to)|not sure|maybe|i think so|i guess|"
+                      r"bagal|baaju|baju|padosi|padosan|pados|saamne|samne|dusri dukaa?n|doosri dukaa?n|shayad|pata nahi?n?|pakka nahi?n?)\b"
+                      r"|बगल|बाजू|पड़ोस|पड़ोसी|पडोस|पडोसी|सामने|दूसरी दुकान|शायद|पता नहीं|पक्का नहीं")
 GENERIC_SHOP={'store','stores','shop','general','kirana','traders','mart','provision','provisions','daily','needs','agency','super','new','city','national','sri'}
 LATIN=[('x','ks'),('sh','s'),('ch','c'),('th','t'),('dh','d'),('bh','b'),('kh','k'),('gh','g'),('ph','f'),('w','v'),('z','j'),('q','k')]
 ANOTHER_SHOP=re.compile(r"^(?:no|nahi|nahin|ji nahi|नहीं|जी नहीं)\b[\s,.]*(?:this is|it's|it is|ye|yeh|यह|ये)\s+(.+)")
@@ -955,9 +961,22 @@ class Desk:
             # "haan bataiye, parachute ka stock kam hai": an affirmative opening counts as consent.
             affirm=t in YES or bool(re.fullmatch(r"yes[, ]+(?:i am|this is|i'm|speaking|i have time|now is fine|go ahead|that.s right).*",t)) \
                 or (bool(words) and (words[0] in YES or ' '.join(words[:2]) in YES) and not refused)
-            if denies_shop(t,self.cat.retailers[s['retailer']]['Retailer_Name']):
+            shop=self.cat.retailers[s['retailer']]['Retailer_Name']
+            if denies_shop(t,shop):
                 # Never disclose the outlet's purchases to someone who says this is not the outlet.
                 return self.close(db,s,'wrong_contact','wrong',raw)
+            # Who is listening is unclear ("yes, I work next door"), or only the model heard a yes: nothing about
+            # the outlet is said until the retailer's own plain yes to one direct question.
+            doubtful=bool(UNSURE_WHO.search(t)) or bool(affirm and s.get('via_model'))
+            if s.get('asked_who'):
+                if no or (refused and not affirm):
+                    return self.close(db,s,'wrong_contact','wrong',raw)
+                if doubtful or not affirm:
+                    # Still unclear after the direct question: end without disclosure, with one callback offer.
+                    return self.offer_callback(s) if not s.get('callback_offered') else self.close(db,s,'declined','bye')
+            elif doubtful:
+                s['asked_who']=True
+                return say(s,'who_check',shop=shop)
             if no or (refused and not affirm):
                 return self.offer_callback(s) if not s.get('callback_offered') else self.close(db,s,'declined','bye')
             if not affirm:
