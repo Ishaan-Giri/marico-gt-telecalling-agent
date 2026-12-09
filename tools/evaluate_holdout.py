@@ -218,6 +218,7 @@ def main():
 
 def understanding_modes():
     yield f'Rules + {model.NAME} fallback', model.interpret
+    yield f'Rules + {model.NAME} fallback, compound turns read whole (default)', (model.interpret, None, model.plan)
     yield f'{model.NAME} model-first (fallback kept)', (model.interpret, model.plan)
 
 

@@ -8,7 +8,7 @@ from decimal import Decimal
 
 from .data import connect, label, now, pack_json
 from .languages import LOCALES, TEXT
-from .nlu import LARGE, PACK, SMALL, CONFIRM, INDEX, NO, NO_CALL, SAME, TERMS, WHEN, YES, asks_callback, clean, contains, ground, normalize, quantity, volume
+from .nlu import LARGE, PACK, SMALL, CONFIRM, INDEX, NO, NO_CALL, SAME, TERMS, WHEN, YES, asks_callback, clean, complaint_like, contains, ground, normalize, quantity, volume
 
 
 class Consult(Exception):
@@ -237,13 +237,16 @@ def note(s,who,message):
 
 
 class Desk:
-    def __init__(self, path, catalog, model=None, planner=None):
+    def __init__(self, path, catalog, model=None, planner=None, splitter=None):
         self.path = path
         self.cat = catalog
         # Optional: (catalog, context) -> action dict or None. Off in tests and without a key.
         self.model = model
         # Optional, behind a switch: (catalog, context) -> list of actions, asked before the rules.
         self.planner = planner
+        # Optional, the default with a key: the same multi-action reading, asked only for compound turns
+        # ("4 bachi hain, 6 aur bhej do, aur pichhli baar Gold ki jagah Active aaya tha").
+        self.splitter = splitter
 
     def blocked(self, db, rid):
         return self.cat.retailers[rid]['Do_Not_Call_Flag']=='Yes' or bool(db.execute('SELECT 1 FROM suppressed WHERE retailer=?',(rid,)).fetchone())
@@ -317,7 +320,7 @@ class Desk:
             # Ask the model with no database lock held, then replay the turn with its reading.
             # Any failure replays the rules' own reply.
             if ask.first:
-                actions=self.planner(self.cat,ask.context)
+                actions=(self.planner or self.splitter)(self.cat,ask.context)
                 return self.attempt(cid,text,version,token,confidence,'' if not actions else None,plan=actions,started=started)
             from .model import canonical
             action=self.model(self.cat,ask.context) if self.model else None
@@ -342,6 +345,8 @@ class Desk:
                 s.pop('gave_up',None)
                 db.execute("UPDATE tasks SET note=?||' | understood as: '||note WHERE call_id=? AND id>?",(text.strip(),cid,last))
             elif phrase is None and self.planner and self.plannable(s,text,confidence):
+                raise Consult(self.context(s,text.strip(),history=True),first=True)
+            elif phrase is None and self.splitter and self.compound(s,text) and self.plannable(s,text,confidence):
                 raise Consult(self.context(s,text.strip(),history=True),first=True)
             elif phrase:
                 last=db.execute('SELECT COALESCE(MAX(id),0) FROM tasks').fetchone()[0]
@@ -643,6 +648,25 @@ class Desk:
             fits=[k for k in fits if (terms[k]-shared)&words] or fits
         return fits[0] if len(fits)==1 else None
 
+    def compound(self,s,text):
+        """A turn carrying two or more different things: a shelf count, an order, a complaint, a question."""
+        if not s['verified'] or s['phase'] in ('identity','closed'):
+            return False
+        kinds=set()
+        for clause in re.split(r'\s*[,;.!?।]\s*|\s+(?:but|lekin|par|magar|aur|and|लेकिन|और|पर|मगर)\s+',clean(text)):
+            if not clause.strip():
+                continue
+            norm=normalize(clause)
+            if complaint_like(clause) or INDEX.predict(clause)=='complaint':
+                kinds.add('complaint')
+            elif SHELF.search(clause) and re.search(r'\d',norm):
+                kinds.add('shelf')
+            elif QUESTION_FORM.search(clause) or INDEX.predict(clause) in QUESTIONS:
+                kinds.add('question')
+            elif re.search(r'\d',norm):
+                kinds.add('order')
+        return len(kinds)>=2
+
     def plannable(self,s,text,confidence):
         """Model-first asks the model, except where the application must decide alone."""
         t=clean(text)
@@ -656,7 +680,9 @@ class Desk:
 
     def supported(self,s,action,heard):
         """Keep SKU and quantity under application control: the retailer's words must support them."""
-        norm=normalize(heard)
+        # A product named in a complaint ("Gold ki jagah Active aaya tha") is about a past delivery, not this order.
+        clauses=re.split(r'\s*[,;.!?।]\s*|\s+(?:but|lekin|magar|लेकिन|मगर)\s+',clean(heard))
+        norm=normalize(' , '.join(x for x in clauses if x.strip() and not complaint_like(x)) or heard)
         numbers={int(n) for n in re.findall(r'\d+',norm)}
         sizes=[(Decimal(m[1])*(1000 if m[2] in ('litre','kg') else 1)) for m in PACK.finditer(norm)]
         rows=self.cat.history[s['retailer']]
@@ -681,9 +707,14 @@ class Desk:
             # only when the retailer also said this pack's size and the quantity.
             evidenced=item.get('qty') in numbers and int(Decimal(p['Pack_Size'].split()[0])) in numbers
             sibling=any(k in known for k in family)  # "the smaller one" while another pack of it is open
-            if not (ids==[sku] or sku in known or evidenced or size_word and (mentioned or sibling)
+            # No product in the words ("chhe aur bhej do"): only the product the agent just asked about, or with no
+            # open question the basket's only line. Another basket line or the model's own pick is a guess.
+            asking=s['pending'][:1] or ([s['offered']['sku']] if s['offered'] else [])
+            words_name=bool(set(re.findall('[a-z]+',norm))&TERMS)
+            in_context=sku in known and (words_name or sku in asking or not asking and list(s['cart'])==[sku])
+            if not (ids==[sku] or in_context or evidenced or size_word and (mentioned or sibling)
                     or mentioned and (len(family)==1 or bought==[sku])):
-                if not mentioned and not ids and not sibling:
+                if not mentioned and not ids and not (sibling and (size_word or words_name)):
                     return None  # nothing in the words points at this product: the model alone chose it
                 if action['action']=='remove':
                     return None
@@ -695,6 +726,10 @@ class Desk:
 
     def clarify(self,db,s,action):
         skus=[i['sku'] for i in action['items']]
+        if action.get('kind')=='product' and action.get('qty'):
+            # "6 aur bhej do" with no product named and none being discussed: keep the 6, ask what for.
+            s.update(phase='shopping',pending=[],offered=None,carry_qty=action['qty'])
+            return say(s,'which',qty=action['qty'])
         if action.get('kind')=='quantity' and skus:
             s.update(phase='quantity',pending=skus[:1],offered=None)
             return say(s,'quantity',name=label(self.cat.products[skus[0]]))
@@ -709,14 +744,24 @@ class Desk:
         rank=['yes','no','language','who','complaint','discount','observation','order','remove','question']
         replies=[]
         first=True
-        for action in sorted(plan,key=lambda a:rank.index(a['action']) if a['action'] in rank else len(rank)):
+        ordered=sorted(plan,key=lambda a:rank.index(a['action']) if a['action'] in rank else len(rank))
+        owed=None
+        for n,action in enumerate(ordered):
             if action['action']=='observation':
                 for item in action['items']:
-                    if item['qty'] is not None:
+                    # A shelf count needs the same evidence as an order: never the model's guess of the product.
+                    checked=self.supported(s,{'action':'order','items':[dict(item)]},heard)
+                    if not checked or checked['action']!='order':
+                        continue
+                    if item['qty'] is not None and item['qty'] in {int(n) for n in re.findall(r'\d+',normalize(heard))}:
                         s.setdefault('shelf_stock',{})[item['sku']]=item['qty']
+                        replies.append(say(s,'shelf',qty=item['qty'],name=label(self.cat.products[item['sku']])))
                 continue
             if action['action'] in ('order','remove','question'):
+                said=[i['qty'] for i in action['items'] if i.get('qty') in {int(n) for n in re.findall(r'\d+',normalize(heard))}]
                 action=self.supported(s,action,heard)
+                if action is None and said and len(said)==1:
+                    action={'action':'clarify','kind':'product','qty':said[0],'items':[]}
                 if action is None:
                     continue
             if action['action']=='clarify':
@@ -726,12 +771,18 @@ class Desk:
             if not phrase:
                 continue
             before=dict(s['cart'])
+            s['more_to_come']=n<len(ordered)-1  # a complaint need not return to the old question: the next action leads
             replies.append(self.respond(db,s,phrase,None,nested=not first,heard=heard))
+            s.pop('more_to_come',None)
+            if s.pop('owes_question',False):
+                owed=len(replies)-1
             first=False
             if s['outcome'] or action['action']=='order' and s['cart']==before:
                 break  # the call ended, or the order needs an answer first (stock, quantity, pack)
         if not replies:
             return self.respond(db,s,heard,None)
+        if owed==len(replies)-1 and not s['outcome']:
+            replies[-1]+=' '+self.resume(s)  # everything after the complaint was set aside: ask the open question again
         statements=[' '.join(x for x in re.split(r'(?<=[.?!।])\s+',r) if not x.rstrip().endswith('?')) for r in replies[:-1]]
         return ' '.join([x for x in statements if x]+[replies[-1]])
 
@@ -818,6 +869,9 @@ class Desk:
             reply=say(s,'complaint')
             if last:
                 reply+=' '+say(s,'previous',days=last[0],items=speak_lines(s,[(n,q,None) for n,q in last[1]],priced=False))
+            if s.get('more_to_come'):
+                s['owes_question']=True  # execute() asks it if nothing after this produces a reply
+                return reply
             return reply+' '+self.resume(s)
         if intent=='decline' and s['cart']:
             # "Nothing more" with a draft basket means finish, not abandon.
@@ -951,7 +1005,7 @@ class Desk:
         phase=s['phase']
         carried=s.pop('asking',None) if phase=='disambiguate' else None
         s.pop('asking',None)
-        carried_qty=s.pop('carry_qty',None) if phase=='disambiguate' else None
+        carried_qty=s.pop('carry_qty',None) if phase in ('disambiguate','shopping') else None
         s.pop('carry_qty',None)
         if yes:
             s['unclear']=0
@@ -1107,7 +1161,7 @@ class Desk:
             if correction:
                 remainder = remainder[:correction.start()] + correction[1] + remainder[correction.end():]
             qty=quantity(remainder)
-            if qty is None and phase=='disambiguate':
+            if qty is None and phase in ('disambiguate','shopping'):
                 qty=carried_qty
             asked = PACK.search(remainder)
             if asked:

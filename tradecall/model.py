@@ -158,8 +158,9 @@ def canonical(catalog, action):
 PLAN_ACTIONS = dict(ACTIONS)
 PLAN_ACTIONS.update({
     'observation': 'tells how much of a product is left on the shelf (qty = packs on hand); this is not an order.',
-    'clarify': 'is ambiguous on one point the agent must ask about: kind "pack" (list the candidate SKUs in items) '
-               'or kind "quantity" (the SKU in items). Use this instead of guessing.',
+    'clarify': 'is ambiguous on one point the agent must ask about: kind "pack" (list the candidate SKUs in items), '
+               'kind "quantity" (the SKU in items), or kind "product" when a quantity is said but not which product '
+               '(put the number in "qty", items empty). Use this instead of guessing.',
 })
 PLAN_ACTIONS.pop('unclear')
 
@@ -177,9 +178,11 @@ Products (use only these SKU ids):
 
 Rules: never invent a product or quantity the retailer did not say. A negated number ("not 7", "7 nahi") is not a
 quantity. If a product is named without a pack size and more than one pack could fit (check what the outlet usually
-buys and what the agent is asking about), use clarify with kind "pack". If you cannot tell what the retailer wants,
-return an empty list.
-Reply with JSON only: {{"actions": [{{"action": "...", "items": [{{"sku": "P001", "qty": 6, "boxes": false}}], "kind": "", "when": "", "language": ""}}]}}
+buys and what the agent is asking about), use clarify with kind "pack". A product named only in a complaint about a
+past delivery ("Gold ki jagah Active aaya tha") is not what they are ordering now: if the order names no product and
+the agent is not asking about one, use clarify with kind "product". One turn can hold several actions, such as a shelf
+count, an order and a complaint: list them all. If you cannot tell what the retailer wants, return an empty list.
+Reply with JSON only: {{"actions": [{{"action": "...", "items": [{{"sku": "P001", "qty": 6, "boxes": false}}], "kind": "", "qty": null, "when": "", "language": ""}}]}}
 
 Call so far:
 {context}"""
@@ -212,7 +215,11 @@ def parse_plan(catalog, content):
                 items.append({'sku': item['sku'], 'qty': qty if type(qty) is int and 0 < qty <= 10000 else None,
                               'boxes': bool(item.get('boxes'))})
         action['items'] = items
-        if action['action'] in ('order', 'remove', 'question', 'observation', 'clarify') and not items:
+        qty = action.get('qty')
+        action['qty'] = qty if type(qty) is int and 0 < qty <= 10000 else None
+        if action['action'] == 'clarify' and action.get('kind') == 'product' and action['qty']:
+            pass  # "6 more" with no product: the agent asks which product
+        elif action['action'] in ('order', 'remove', 'question', 'observation', 'clarify') and not items:
             continue
         actions.append(action)
     return actions or None

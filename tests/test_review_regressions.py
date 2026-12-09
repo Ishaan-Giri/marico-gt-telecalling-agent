@@ -1000,3 +1000,101 @@ class GateRehearsalNinthDecember(RetailerCall):
                 self.call = self.desk.start('R063')
                 self.turn(words)
                 self.assertNotEqual(self.call['outcome'], 'wrong_contact')
+
+
+class CompoundTurns(RetailerCall):
+    """Default mode with a key: a turn that says several things at once is read whole by the model
+    (stand-in here), with the last question and the basket; the application still checks every action."""
+
+    SAID = 'Chaar bottle bachi hain, chhe aur bhej do, aur pichhli baar Gold ki jagah Active aaya tha.'
+
+    def read(self, *actions):
+        self.asked = []
+
+        def stand_in(catalog, context):
+            self.asked.append(context)
+            return list(actions) or None
+        self.desk.splitter = stand_in
+
+    def start_r007(self):
+        self.call = self.desk.start('R007')
+        self.identify()
+        self.assertEqual(self.call['pending'], ['P018'])   # suggested: Nihar Naturals 500 ml
+
+    def complaint(self):
+        return {'action': 'complaint', 'items': []}
+
+    def test_shelf_count_order_and_complaint_in_one_turn(self):
+        self.start_r007()
+        self.read({'action': 'observation', 'items': [{'sku': 'P018', 'qty': 4, 'boxes': False}]},
+                  {'action': 'order', 'items': [{'sku': 'P018', 'qty': 6, 'boxes': False}]}, self.complaint())
+        reply = self.turn(self.SAID)
+        self.basket({'P018': 6})
+        self.assertEqual(self.call['shelf_stock'], {'P018': 4})
+        self.assertEqual([kind for kind, _ in self.tasks()], ['complaint'])
+        self.assertIn(HI['complaint'], reply)
+        self.assertIn('Agent is waiting for', self.asked[0])
+        self.assertIn('Basket: empty', self.asked[0])
+        self.assertEqual(self.orders(), [])               # still needs the read-back and a yes
+
+    def test_a_product_named_only_in_the_complaint_is_not_ordered(self):
+        self.start_r007()
+        self.turn('nahi')                                  # nothing is being discussed now
+        # The model guesses Saffola Active from "Gold ki jagah Active": the application refuses the guess,
+        # keeps the 6 and asks which product.
+        self.read({'action': 'order', 'items': [{'sku': 'P008', 'qty': 6, 'boxes': False}]}, self.complaint())
+        reply = self.turn(self.SAID)
+        self.basket({})
+        self.assertEqual([kind for kind, _ in self.tasks()], ['complaint'])
+        self.assertTrue(reply.startswith(HI['complaint']))
+        self.assertTrue(reply.endswith(HI['which'].format(qty=6)))
+        self.turn('nihar 500 ml')
+        self.basket({'P018': 6})
+
+    def test_the_model_may_itself_ask_which_product(self):
+        self.start_r007()
+        self.turn('nahi')
+        self.read(self.complaint(), {'action': 'clarify', 'kind': 'product', 'qty': 6, 'items': []})
+        self.assertTrue(self.turn(self.SAID).endswith(HI['which'].format(qty=6)))
+
+    def test_stock_is_still_checked(self):
+        with closing(connect(self.path)) as db, db:
+            db.execute("UPDATE stock SET units=3 WHERE distributor='D001' AND sku='P018'")
+        self.start_r007()
+        self.read({'action': 'order', 'items': [{'sku': 'P018', 'qty': 6, 'boxes': False}]}, self.complaint())
+        reply = self.turn(self.SAID)
+        self.basket({})
+        self.assertIn('3', reply)
+
+    def test_a_simple_turn_stays_with_the_rules(self):
+        self.read({'action': 'order', 'items': [{'sku': 'P020', 'qty': 3, 'boxes': False}]})
+        self.identify()
+        self.turn('parachute 500 ml ke 10')
+        self.basket({'P001': 10})
+        self.assertEqual(self.asked, [])
+
+    def test_identity_is_checked_before_any_reading(self):
+        self.call = self.desk.start('R007')
+        self.read({'action': 'order', 'items': [{'sku': 'P018', 'qty': 6, 'boxes': False}]}, self.complaint())
+        self.turn('Nahi, ye Sharma Medical hai. 4 bachi hain, 6 bhej do')
+        self.assertEqual(self.call['outcome'], 'wrong_contact')
+        self.assertEqual(self.asked, [])
+
+    def test_a_basket_line_the_words_do_not_name_is_not_assumed(self):
+        # The agent has just offered Nihar; the model puts the 4 and the 6 on the Saffola Gold line instead.
+        self.start_r007()
+        self.turn('saffola gold 1 litre ke 5')
+        self.assertEqual(self.call['phase'], 'cross')
+        self.read({'action': 'observation', 'items': [{'sku': 'P006', 'qty': 4, 'boxes': False}]},
+                  {'action': 'order', 'items': [{'sku': 'P006', 'qty': 6, 'boxes': False}]}, self.complaint())
+        reply = self.turn(self.SAID)
+        self.basket({'P006': 5})
+        self.assertNotIn('shelf_stock', self.call)
+        self.assertTrue(reply.endswith(HI['which'].format(qty=6)))
+
+    def test_a_complaint_still_asks_the_open_question_when_the_rest_is_set_aside(self):
+        self.start_r007()
+        # An order with a number nobody said is set aside; the complaint must not leave the retailer hanging.
+        self.read(self.complaint(), {'action': 'order', 'items': [{'sku': 'P018', 'qty': 9, 'boxes': False}]})
+        reply = self.turn(self.SAID)
+        self.assertTrue(reply.rstrip().endswith('?'), reply)

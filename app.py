@@ -221,11 +221,12 @@ def main():
     with ThreadingHTTPServer(('127.0.0.1',args.port),Handler) as server:
         use_model=model.available() and not args.no_model
         first=use_model and args.understanding=='model-first'
-        server.desk=Desk(args.db,catalog,model.interpret if use_model else None,model.plan if first else None)
+        server.desk=Desk(args.db,catalog,model.interpret if use_model else None,model.plan if first else None,
+                         splitter=model.plan if use_model and not first else None)
         print(f'General Trade call desk: http://127.0.0.1:{server.server_port}',flush=True)
         print('Sarvam speech: '+('on (SARVAM_API_KEY is set)' if sarvam.available() else 'off (set SARVAM_API_KEY to enable)'),flush=True)
         print('Language model: '+(f'on ({model.NAME}, model-first: it plans most turns; the rules validate)' if first
-              else f'on ({model.NAME}, only for turns the rules cannot parse)' if use_model else 'off (rules only)'),flush=True)
+              else f'on ({model.NAME}, for turns the rules cannot parse and turns that say several things at once)' if use_model else 'off (rules only)'),flush=True)
         voice_stream.warm()
         try:
             server.serve_forever()
