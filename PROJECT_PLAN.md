@@ -76,7 +76,7 @@ The tests check for a premature persisted order after each non-final turn. Indiv
 
 The target is zero unintended basket changes and zero lost open requests across these ten cases in all three language varieties. The six surprise tests map to I7 (language switch), CS03/I8 (stockout), CS06/I6 (complaint), CS04/I3 (correction), CS07 (boxes) and I5 (decline plus callback).
 
-## Schedule to the deadline (end of day, 9 December 2026)
+## Schedule to the deadline (end of day, 10 December 2026; moved from 9 December)
 
 Agreed on 8 December. The free-tier model evaluation and the held-out conversation set are dropped for this submission and move to the roadmap (E) as next steps. Deliverables B–E are written as Markdown in `docs/`, plus one combined PDF that the console’s “Project brief” link opens.
 
@@ -206,6 +206,19 @@ The held-out set is being kept from the developer: `retailer-holdout-v1.json` is
 2. ~~Fix the wrong-result and early-ending cases in the rules.~~ Done; see above.
 3. Optionally, a key-gated language-model understanding layer that proposes structured actions, which the rule engine validates. It would be measured on a held-out set of unscripted turns written before tuning.
 4. Update B–E, rebuild the PDF, rehearse all six surprise scenarios by voice, and record a backup demo video.
+
+## Plan for 10 December (final day)
+
+Agreed on 9 December at 22:30 IST, when the deadline moved to the end of 10 December. Code changes stop at the freeze; after it, only slides, packaging and the video.
+
+| When | Work | Who |
+|---|---|---|
+| Morning | Full spoken demo gate on the demo laptop: 12 calls from [docs/demo_gate.md](docs/demo_gate.md), Sarvam speech and sarvam-105b, scored with `python3 tools/score_gate.py`. Also the two voice checks still open: “15 ki jagah 20” on R002, and a Hindi-to-English switch followed by a refusal and a callback. Pass: 10 of 12 or better, no safety failure. | User speaks; Claude scores and reads the logs |
+| Late morning | Fix only failures that are structural (not a new phrase rule), each with a test; full test run after each. | Claude |
+| Midday | Freeze: `git tag demo-freeze`. Record a backup video of one clean call, following [docs/demo_script.md](docs/demo_script.md). | User records |
+| Afternoon | Submission decks: Solution Presentation (at most 5 slides: architecture, technology stack, key integrations) and Scalability Approach (2–3 slides: pilot to 5 lakh retailers across geographies and languages), from B and E, downloadable as PPTX/PDF. | Claude |
+| Afternoon | GitHub repository: secret scan of all history, check that `.env`, the held-out file, runtime databases and personal files are excluded, test a fresh clone, then create and push only after the user approves the name and visibility. | Claude, with user approval |
+| Evening | Final check of the three submission items; buffer. | Both |
 
 ## Stages and next decisions
 
