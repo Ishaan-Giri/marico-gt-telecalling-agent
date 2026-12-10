@@ -1,0 +1,132 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\input{preamble}
+\tikzset{
+  stage/.style={draw=accent,fill=soft,rounded corners=3pt,align=left,text width=31mm,minimum height=27mm,inner sep=5pt,anchor=north west},
+  arr/.style={-{Stealth[length=2.5mm]},draw=accent,line width=1.2pt}
+}
+
+\begin{document}
+
+% ---------------------------------------------------------------- 1
+\begin{frame}{From pilot to 5 lakh retailers: four gated stages}
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[font=\scriptsize]
+\foreach \x/\stagename/\stagewhen/\stagescope [count=\i] in {
+  0/1. Harden/Months 1--2/{Telephony and speech vendors chosen\\DMS sandbox, held-out test calls\\Consent and DND sign-off},
+  3.75/2. Pilot/Months 3--4/{1 distributor, about 2,000 outlets\\Hindi + one southern language\\Matched control group called by people},
+  7.5/3. Regional/Months 5--8/{5 distributors\\about 50,000 outlets a day\\5 languages},
+  11.25/4. National/Months 9--15/{5 lakh outlets a day\\all 11 languages\\orders straight into the DMS}}
+{
+  \node[stage] (s\i) at (\x,0) {{\normalsize\color{accent}\textbf{\stagename}}\\{\color{muted}\stagewhen}\\[4pt]\stagescope};
+}
+\foreach \i/\j in {1/2,2/3,3/4} \draw[arr] (s\i.east) -- (s\j.west);
+\end{tikzpicture}}
+
+\vspace{0.8em}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{block}{Gate to open the next stage}
+\scriptsize
+\begin{itemize}\setlength\itemsep{0.1em}
+\item \textbf{Zero} orders without an explicit yes to the latest read-back
+\item 99.5\% of order lines match the retailer, in a 500-call audit
+\item Orders and order value per call not below the human control group
+\item 90\%+ of calls finish without a person; opt-outs under 2\%
+\item Cost per order below the human baseline
+\end{itemize}
+\end{block}
+\column{0.46\textwidth}\footnotesize
+\key{Why it can scale this way:} the prototype already separates what changes per market (language lines, phrase lists, voices, distributor feeds) from what does not (conversation engine, stock and order rules). Each stage adds markets and capacity, not a rewrite.\\[0.5em]
+\muted{Every fix is replayed against 240 automated tests, a held-out set and a retailer simulator before it ships.}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------- 2
+\begin{frame}{Scaling across geographies, languages and load}
+\begin{columns}[T,onlytextwidth]
+\column{0.315\textwidth}
+\begin{block}{Languages}
+\scriptsize
+\begin{itemize}\setlength\itemsep{0.15em}
+\item \textbf{11 live today}: the 10 workbook languages + English
+\item Starts in the outlet's preferred language; switches when asked, keeping the basket
+\item A new language is data, not code: about 45 reply lines, a phrase list, a voice
+\item Before launch: native-speaker review and recorded shop audio; misheard quantities or brands under 3\%
+\end{itemize}
+\end{block}
+\column{0.315\textwidth}
+\begin{block}{Geographies}
+\scriptsize
+\begin{itemize}\setlength\itemsep{0.15em}
+\item Each outlet maps to its distributor: \textbf{that distributor's live stock and price}, nothing else
+\item Calls only inside each outlet's window; DND registry and opt-outs checked first
+\item Recommendations come from each outlet's own history, so regional assortment follows automatically
+\item Orders go to each distributor's DMS by API, with acknowledgement and retry
+\end{itemize}
+\end{block}
+\column{0.315\textwidth}
+\begin{block}{Load}
+\scriptsize
+\begin{itemize}\setlength\itemsep{0.15em}
+\item 40\% of outlets prefer 17:00--19:00: \textbf{about 2 lakh calls in two hours}
+\item At 3 minutes a call: \textbf{about 5,000 calls at once} at peak (2,800 average)
+\item Stateless call workers scale out; a queue holds scheduled calls and callbacks
+\item Moving non-urgent calls to quieter windows is the biggest capacity lever
+\end{itemize}
+\end{block}
+\end{columns}
+
+\vspace{0.6em}
+\footnotesize
+\key{Same engine, bigger plumbing:} the browser desk becomes a telephony provider with Indian numbers, the workbook becomes live DMS and sales-warehouse feeds, and one process becomes horizontally scaled call workers with monitoring and call audits.
+\end{frame}
+
+% ---------------------------------------------------------------- 3
+\begin{frame}{Cost efficiency: rules first keeps the AI bill small}
+\begin{columns}[T,onlytextwidth]
+\column{0.47\textwidth}\scriptsize
+Most of a sales call is routine: a yes, a product, a number, a confirmation. \key{Rules handle these in milliseconds, at no cost.} A language model is called only for the turns the rules cannot read.\\[0.5em]
+\textbf{Measured on the same 30 simulated calls}\\[0.2em]
+\begin{tabularx}{\linewidth}{@{}Lrrr@{}}
+\toprule
+ & Model calls & per call & Time/turn\\
+\midrule
+Rules only & 0 & 0 & 38 ms\\
+\textbf{Our design: rules first} & \textbf{59} & \textbf{2.0} & \textbf{0.23 s}\\
+Model reads every turn & 183 & 6.1 & 0.55 s\\
+\bottomrule
+\end{tabularx}
+\vspace{0.3em}
+
+\scriptsize Our design was also the most accurate (12/30 exact vs 8/30), with zero wrong orders. Every price and total comes from data, so the model can never quote a wrong price.
+\column{0.49\textwidth}
+\begin{block}{Worked example: 5 lakh calls a day}
+\scriptsize
+\begin{tabularx}{\linewidth}{@{}Lrr@{}}
+ & Rules first & Model each turn\\
+\midrule
+Model calls/day & 10 lakh & 30.5 lakh\\
+Model cost/day$^*$ & \Rs1.5 lakh & \Rs4.6 lakh\\
+\midrule
+\textbf{Saving} & \multicolumn{2}{r}{\key{\Rs3.1 lakh a day $\approx$ \Rs9 crore a year}}\\
+\end{tabularx}
+\vspace{0.2em}
+{\tiny\muted{$^*$ assumes \Rs0.15 per model call (about 1,500 tokens); 300 calling days a year}}
+\end{block}
+\vspace{0.1em}
+\begin{block}{All-in cost vs a human telecaller}
+\scriptsize
+\begin{tabularx}{\linewidth}{@{}Lrr@{}}
+ & Per call & Per order$^\dagger$\\
+\midrule
+Human telecaller & \Rs19.50 & \Rs49\\
+\textbf{AI agent} & \textbf{\Rs5.60--15.20} & \textbf{\Rs14--38}\\
+\end{tabularx}
+\vspace{0.2em}
+{\tiny\muted{Telephony, speech, model, compute, retries, escalation desk. $^\dagger$40\% conversion. Vendor quotes settle the range.}}
+\end{block}
+\end{columns}
+\end{frame}
+
+\end{document}

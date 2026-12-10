@@ -1,0 +1,30 @@
+\usetheme[progressbar=frametitle,numbering=fraction,block=fill]{metropolis}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{tgheros}
+
+\usepackage{textcomp}
+\renewcommand{\familydefault}{\sfdefault}
+\newcommand{\Rs}{Rs\,}
+\usepackage{booktabs,tabularx,array,tikz,xcolor}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc}
+\definecolor{ink}{HTML}{1F2A37}
+\definecolor{accent}{HTML}{0E7C66}
+\definecolor{warm}{HTML}{C2410C}
+\definecolor{soft}{HTML}{EEF4F2}
+\definecolor{softwarm}{HTML}{FDF0E8}
+\definecolor{muted}{HTML}{5B6573}
+\setbeamercolor{frametitle}{bg=ink,fg=white}
+\setbeamercolor{progress bar}{fg=accent,bg=soft}
+\setbeamercolor{normal text}{fg=ink}
+\setbeamercolor{alerted text}{fg=warm}
+\setbeamercolor{block title}{bg=accent,fg=white}
+\setbeamercolor{block body}{bg=soft,fg=ink}
+\setbeamerfont{frametitle}{size=\large}
+\setbeamertemplate{itemize item}{\color{accent}\textbullet}
+\setbeamertemplate{itemize subitem}{\color{muted}--}
+\newcommand{\muted}[1]{{\color{muted}#1}}
+\newcommand{\key}[1]{{\color{accent}\textbf{#1}}}
+\newcommand{\repo}{\href{https://github.com/Ishaan-Giri/marico-gt-telecalling-agent}{\texttt{github.com/Ishaan-Giri/marico-gt-telecalling-agent}}}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\renewcommand{\arraystretch}{1.25}

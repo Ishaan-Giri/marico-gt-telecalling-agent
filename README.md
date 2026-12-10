@@ -10,6 +10,14 @@ It runs on Python's standard library and Chrome's built-in speech features, with
 
 Click the badge and create the codespace. It installs nothing beyond Python and starts the call desk by itself. When the **Call desk** port opens in a new browser tab, pick an outlet (R002, Modern Kirana Store, is a good start) and press **Start call**. Type the retailer's replies, or use the microphone in Chrome or Edge. No API key is needed: without one, the agent runs on its rules and the browser's own speech. Calls are timed at the start of each outlet's calling window, so the demo works at any hour.
 
+## Submission documents
+
+- [Solution presentation](docs/slides/solution.pdf) (5 slides): architecture, technology stack and key integrations.
+- [Scalability approach](docs/slides/scalability.pdf) (3 slides): from a pilot to 5 lakh retailers across geographies and languages, and why rules first keeps it cheap.
+- [Business case](docs/business-case.pdf): architecture, business logic, impact and roadmap in full.
+
+The slides are LaTeX (Beamer). Rebuild them with `cd docs/slides && pdflatex solution.tex && pdflatex scalability.tex` (run twice for page numbers).
+
 ## Run it
 
 You need Python 3.10 or later and Google Chrome (or Microsoft Edge) for voice. Nothing to install: it uses only the standard library.

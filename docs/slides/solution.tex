@@ -1,0 +1,185 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\input{preamble}
+\title{AI-Powered General Trade Telecalling}
+\subtitle{Solution presentation: architecture, technology stack and integrations}
+
+\tikzset{
+  box/.style={draw=accent,fill=soft,rounded corners=3pt,align=center,minimum height=9mm,inner sep=3pt,text width=#1},
+  box/.default=23mm,
+  core/.style={draw=ink,fill=white,rounded corners=3pt,align=center,minimum height=9mm,inner sep=3pt,text width=#1,line width=0.9pt},
+  core/.default=25mm,
+  data/.style={draw=warm,fill=softwarm,rounded corners=3pt,align=center,minimum height=8mm,inner sep=3pt,text width=#1},
+  data/.default=24mm,
+  arr/.style={-{Stealth[length=2mm]},draw=muted,line width=0.7pt}
+}
+
+\begin{document}
+
+% ---------------------------------------------------------------- 1
+\begin{frame}{The solution at a glance}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\small
+An outbound voice agent that calls a kirana retailer, takes the order in the retailer's language, and hands the distributor a confirmed, stock-checked order.
+\vspace{0.4em}
+\footnotesize
+\begin{itemize}\setlength\itemsep{0.15em}
+\item \key{Verifies the outlet} before mentioning any purchase
+\item \key{Asks what is running low}, uses the outlet's history as context, recommends a product and count when asked
+\item \key{One relevant cross-sell}, always within distributor stock
+\item \key{Handles real calls}: corrections, boxes vs packs, price questions, complaints, callbacks, opt-outs
+\item \key{Reads back every line and the total}; orders only on an explicit yes
+\item \key{11 languages}, switching mid-call
+\end{itemize}
+\column{0.43\textwidth}
+\begin{block}{A call, as in the brief}
+\scriptsize
+\textbf{Agent:} \emph{Kya meri baat Modern Kirana Store se ho rahi hai?}\\
+\textbf{Retailer:} \emph{Haan, Parachute ka stock kam hai.}\\
+\textbf{Agent:} \emph{Pichhli baar Aloe Vera 200 ml ke 9 pack liye the. Is baar kitne?}\\
+\textbf{Retailer:} \emph{500 ml ke 15 aur 200 ml ke 10.}\\
+\textbf{Agent:} \emph{Saath mein Saffola Active ke 3 pack bhi?}\\
+\textbf{Agent:} read-back and total \textrightarrow{} \emph{pakka kar doon?} \textrightarrow{} order ID
+\end{block}
+\scriptsize
+\begin{tabular}{@{}r@{\hspace{0.5em}}l@{}}
+\key{240} & automated tests, all 19 workbook scenarios\\
+\key{6/6} & spoken surprise scenarios, 0 safety failures\\
+\key{0} & wrong orders in every evaluation\\
+\key{1 click} & Codespaces demo from the repository
+\end{tabular}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------- 2
+\begin{frame}{Solution architecture}
+\centering
+\resizebox{0.97\textwidth}{!}{%
+\begin{tikzpicture}[font=\scriptsize]
+\node[box=17mm] (ret) at (0,0) {\textbf{Retailer}\\phone / browser};
+\node[box=25mm] (stt) at (3.1,0.75) {\textbf{Speech to text}\\Sarvam Saaras v4 {\tiny(or Chrome)}};
+\node[box=25mm] (tts) at (3.1,-0.75) {\textbf{Text to speech}\\Sarvam Bulbul v3, streamed {\tiny(or Chrome)}};
+\node[core=29mm] (nlu) at (6.5,0.75) {\textbf{Understanding}\\rules: intent, product, pack, number; model only for what rules can't read};
+\node[box=29mm] (tpl) at (6.5,-0.75) {\textbf{Reply templates}\\11 languages, every figure from data};
+\node[core=29mm] (dlg) at (10.1,0) {\textbf{Conversation engine}\\state machine + business rules:\\stock, MOQ, price, read-back, confirm};
+\node[data=29mm] (wb) at (6.5,-2.35) {\textbf{Marico data}\\retailers, history, products, distributor stock};
+\node[data=29mm] (db) at (10.1,-2.35) {\textbf{SQLite}\\calls, basket, orders, tasks, opt-outs};
+\node[data=26mm] (out) at (13.4,0) {\textbf{Order JSON}\\\textrightarrow{} distributor (DMS)\\[2pt]\textbf{Tasks}\\\textrightarrow{} callback, complaint, sales rep};
+\draw[arr] (ret.north east) -- (stt.west);
+\draw[arr] (stt) -- (nlu);
+\draw[arr] (nlu.east) -- node[above,sloped,font=\tiny]{actions} (dlg.north west);
+\draw[arr] (dlg.south west) -- (tpl.east);
+\draw[arr] (tpl) -- (tts);
+\draw[arr] (tts.west) -- (ret.south east);
+\draw[arr] (wb) -- (tpl.south);
+\draw[arr] (wb.north east) -- (dlg.south);
+\draw[arr,{Stealth[length=2mm]}-{Stealth[length=2mm]}] (db) -- (dlg);
+\draw[arr] (dlg) -- (out);
+\end{tikzpicture}}
+
+\vspace{0.8em}
+\begin{columns}[T,onlytextwidth]
+\column{0.32\textwidth}\footnotesize
+\key{The application decides.} Prices, stock, basket changes and the order are never left to a model.
+\column{0.32\textwidth}\footnotesize
+\key{Every number from data.} Replies are templates filled from the catalogue and basket.
+\column{0.32\textwidth}\footnotesize
+\key{Interruptions without loss.} The open question survives side questions, complaints and language switches.
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------- 3
+\begin{frame}{How a turn is understood: rules first, the model as a fallback}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}\small
+\footnotesize
+\begin{enumerate}\setlength\itemsep{0.2em}
+\item \key{Rules read the turn}: phrases in 11 languages and romanised Hindi, number and size words (\emph{``15 ki jagah 20''}, \emph{``chhota pack''}, \emph{``2 dabbe''}).
+\item \key{The model reads only what the rules cannot}, and turns that say several things at once (\emph{``4 bachi hain, 6 aur bhej do, aur pichhli baar galat maal aaya tha''}).
+\item \key{It only proposes} structured actions; each is checked as if said plainly: product and number must be in the retailer's words, then stock, MOQ and read-back apply.
+\item \key{Never left to the model}: who is on the line, and the final ``yes''.
+\end{enumerate}
+\column{0.46\textwidth}
+\footnotesize
+\textbf{Tested on 30 simulated retailers}\\
+\muted{a model plays each retailer with a hidden order; a call passes only if the final order and follow-ups are exactly right}
+\vspace{0.4em}
+
+\begin{tabularx}{\linewidth}{@{}Lrrr@{}}
+\toprule
+Mode & Exact & LLM calls & Time/turn\\
+\midrule
+Rules only & 5/30 & 0 & 38 ms\\
+\textbf{Rules + model fallback} & \textbf{12/30} & \textbf{59} & \textbf{0.23 s}\\
+Model reads every turn & 8/30 & 183 & 0.55 s\\
+\bottomrule
+\end{tabularx}
+\vspace{0.4em}
+
+Wrong orders placed: \key{0} in every mode.\\[0.3em]
+12 held-out conversations by another author: rules 2/12, rules + model \key{4/12}; follow-ups right in 12/12.\\[0.3em]
+\muted{The hybrid wins on accuracy and uses a third of the model calls.}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------- 4
+\begin{frame}{Technology stack}
+\scriptsize
+\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\textwidth}{@{}>{\bfseries}p{23mm}LL@{}}
+\toprule
+Layer & Prototype (working today) & Production\\
+\midrule
+Voice interface & Browser call desk: microphone, live transcript, basket, typed fallback & Telephony provider, Indian numbers, consent and DND checks\\
+Speech to text & Sarvam Saaras v4, language auto-detect, brand names as key terms; Chrome speech without a key & Streaming Indian-language ASR tuned on shop audio\\
+Text to speech & Sarvam Bulbul v3 over a kept-open websocket, speech starts in 1--2 s; Chrome voice without a key & Same, with per-language voices\\
+Language model & Sarvam sarvam-105b (0.45 s a call), Gemini 2.5 Flash as tested backup; optional & Hosted or self-hosted model for the minority of turns rules miss\\
+Conversation logic & Python state machine, 11-language templates, interruption-safe & Same engine, horizontally scaled call workers\\
+Recommendation & Overdue ranking from purchase history, stock filter, quantity formula, one cross-sell rule & Plus seasonality and outlet clusters\\
+Data and orders & Excel workbook \textrightarrow{} SQLite; order JSON with retailer, distributor, SKU, qty, value, status & Live DMS feeds; API push with acknowledgement and retry\\
+Quality & 240 tests in 35 s, held-out set, retailer simulator, spoken-call gate & Same suites in CI, call audits, dashboards\\
+\bottomrule
+\end{tabularx}
+\vspace{0.3em}
+
+\muted{Python standard library only: no framework, no database server. Runs with no API key; Sarvam keys add Indian-language voice.}
+\end{frame}
+
+% ---------------------------------------------------------------- 5
+\begin{frame}[fragile]{Key integrations}
+\begin{columns}[T,onlytextwidth]
+\column{0.48\textwidth}\footnotesize
+\begin{itemize}\setlength\itemsep{0.25em}
+\item \key{Marico data (workbook)} \muted{\textrightarrow{} live feeds}\\
+\scriptsize Retailer master (language, calling window, distributor, DND), purchase history, product catalogue (price, MRP, MOQ), distributor stock.
+\item \key{Sarvam AI speech and model}\\
+\scriptsize Saaras v4 speech-to-text, Bulbul v3 voices streamed, sarvam-105b for hard turns. Keys stay in a private \texttt{.env}, never in code.
+\item \key{Distributor order system}\\
+\scriptsize Confirmed order as JSON, ready to post; idempotent per turn, so a retry never creates a second order.
+\item \key{Follow-up desk}\\
+\scriptsize Callbacks at the asked time, complaints with the last order attached, handoffs to a sales rep, opt-outs honoured for good.
+\end{itemize}
+\vspace{0.3em}
+\scriptsize\textbf{Run it:} \repo\\
+\muted{Codespaces button in the README, or \texttt{python3 app.py} locally.}
+\column{0.48\textwidth}
+\begin{block}{Order handed to the distributor}
+\tiny
+\begin{verbatim}
+{ "order_id": "GT-0A6F5B592982",
+  "retailer_id": "R002", "distributor_id": "D001",
+  "lines": [ { "sku": "P001",
+     "product": "Parachute Coconut Oil",
+     "pack": "500 ml", "quantity": 6,
+     "unit_price_inr": 176.0,
+     "line_value_inr": 1056.0 } ],
+  "order_value_inr": 1056.0,
+  "confirmation_status": "confirmed",
+  "confirmation_text": "Haan, confirm kar dijiye",
+  "oms_status": "ready_for_export" }
+\end{verbatim}
+\end{block}
+\end{columns}
+\end{frame}
+
+\end{document}
