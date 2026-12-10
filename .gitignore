@@ -3,3 +3,7 @@ __pycache__/
 *.pyc
 .env
 *.env
+/retailer-holdout-v1.json
+/Marico_Candidate_Challenge*.docx
+/GT-*.json
+/resume*.pdf
