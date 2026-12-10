@@ -196,6 +196,10 @@ def words_of(t):
     return [w for w in (x.strip(".,!?।;:'\"") for x in t.split()) if w]
 
 
+THATS_ALL=re.compile(r"(?:(?:nahi|nahin|nahi ji|no|nope|नहीं|ji|जी|bhai|thanks|thank you)\s+)*(?:bas|बस|that's all|that is all|nothing else)(?:\s+(?:itna|इतना|itta))?(?:\s+(?:hi|ही))?(?:\s+(?:ji|जी|bhai|chahiye|चाहिए))*")
+ASK_ME=re.compile(r"\b(?:aap|ap|tum|you)\s+(?:hi\s+|khud\s+)?(?:bata|batao|bataiye|batayiye|bata do|suggest|recommend|decide|dekh)|"
+                  r"\b(?:what|kya)\s+(?:should|do you)\s+(?:i|we)?\s*(?:order|take|suggest|recommend)|\b(?:suggest|recommend)\s+(?:something|karo|kijiye|kar do)|"
+                  r"\bkya\s+(?:bhej(?:na|u|oon|un)|lu|loon|mangau|mangwaun)\b|आप\s+(?:ही\s+)?बता|आप\s+ही\s+देख|क्या\s+(?:भेजूँ|भेजना|लूँ|मँगवाऊँ)")
 HOLD_BACK=re.compile(r"\b(?:nahi|nahin|nhi|no|not|mat|ruko|ruk|wait|hold|cancel|change|badal|badlo|kam|zyada|more|less|instead|jagah)\b|नहीं|नही|मत|रुको|रुकिए|बदल|कम|ज़्यादा|जगह")
 
 
@@ -503,6 +507,26 @@ class Desk:
             return self.review(s)
         s.update(phase='shopping',pending=[],offered=None)
         return say(s,'need')
+
+    def ask_count(self,s,sku):
+        """How many packs: the first time a product the outlet has bought comes up, with its last purchase as
+        context, as in the brief ("pichhli baar 500 ml ke 12 liye the... is baar kitna?"). No number is proposed."""
+        h=self.cat.history[s['retailer']].get(sku)
+        seen=s.setdefault('recalled',[])
+        if h and sku not in seen:
+            seen.append(sku)
+            return say(s,'recall',name=label(self.cat.products[sku]),last=int(h['Last_Order_Quantity_Units']),
+                       days=int(h['Days_Since_Last_Order']))
+        return say(s,'quantity',name=label(self.cat.products[sku]))
+
+    def recommend(self,db,s):
+        """"Aap hi bata do": the outlet's most due product with a suggested count (history and stock)."""
+        offers=[o for o in self.cat.offers(db,s['retailer']) if o['sku'] not in s['cart']]
+        if not offers:
+            return None
+        o=offers[0]
+        s.update(phase='suggestion',offered=o,pending=[o['sku']])
+        return say(s,'history',**o)
 
     def history_offer(self,db,s,sku):
         """Offer the outlet's last quantity of one SKU, naming both, for "same as last time".
@@ -904,6 +928,14 @@ class Desk:
             shelf=self.shelf(db,s,raw,confidence)
             if shelf is not None:
                 return shelf
+        if s['verified'] and s['phase'] in ('suggestion','cross') and s['cart'] and THATS_ALL.fullmatch(re.sub(r'[,.!?।]',' ',t).strip()):
+            # "Nahi bas", "bas itna hi" to an offer: no to the offer, and the order is complete.
+            s.update(offered=None,pending=[])
+            return self.review(s)
+        if s['verified'] and s['phase']=='shopping' and not s['pending'] and ASK_ME.search(t):
+            tip=self.recommend(db,s)
+            if tip:
+                return tip
         swap=self.swap(s,raw)
         if swap:
             # "15 ki jagah 20 kar do" while another product is on offer: the 15 is a basket line, not the offer.
@@ -1042,13 +1074,11 @@ class Desk:
                 return self.respond(db,s,raw,confidence,nested=True)
             offers=self.cat.offers(db,s['retailer'])
             mentioned=set(re.findall('[a-z]+',normalize(raw)))&TERMS
-            if mentioned:
-                # Lead with the brand the retailer just said is running low.
-                offers=[o for o in offers if mentioned & set(normalize(o['name']).split())] or offers
+            # Lead with the brand the retailer just said is running low; otherwise ask what they need.
+            offers=[o for o in offers if mentioned & set(normalize(o['name']).split())] if mentioned else []
             if offers:
-                o=offers[0]
-                s.update(phase='suggestion',offered=o,pending=[o['sku']])
-                return say(s,'history',**o)
+                s.update(phase='quantity',offered=None,pending=[offers[0]['sku']])
+                return self.ask_count(s,offers[0]['sku'])
             return say(s,'need')
         if not nested:
             combined=self.answer_questions(db,s,raw,confidence)
@@ -1266,11 +1296,11 @@ class Desk:
                 return say(s,'multi')
             s.update(phase='quantity',pending=[sku],offered=None)
             if re.search(r"\b(i have|we have|on hand|left in my|remaining at|in my shop|stock is|running low)\b|स्टॉक कम",t):
-                return say(s,'quantity',name=label(p))
+                return self.ask_count(s,sku)
             err=self.validate(db,s,sku,qty)
             if err:
                 if qty is None and self.stock(db,s,sku)>0 and not re.search(r'\d',remainder):
-                    return hold(i,say(s,'quantity',name=label(p)))
+                    return hold(i,self.ask_count(s,sku))
                 return hold(i,err)  # "10 litre means 10 packs" before "only 6 available".
             staged[sku]=qty
             prior=[k for k,v in self.cat.products.items() if v['Product_Name']==p['Product_Name']]

@@ -1,7 +1,7 @@
 """Spoken prompts. Catalog names and pack sizes retain their workbook identity."""
 LOCALES = dict(English='en-IN', Hindi='hi-IN', Tamil='ta-IN', Gujarati='gu-IN', Marathi='mr-IN',
                Telugu='te-IN', Kannada='kn-IN', Malayalam='ml-IN', Bengali='bn-IN', Odia='or-IN', Assamese='as-IN')
-KEYS = """greet verify need history quantity added summary placed ambiguous clarify boxes stock alternative price cross trade discount callback complaint human bye stop wrong repeat empty insight options removed switched multi previous intro out offer_callback same converted cancelled held line packs shelf place_now which who_check""".split()
+KEYS = """greet verify need history quantity added summary placed ambiguous clarify boxes stock alternative price cross trade discount callback complaint human bye stop wrong repeat empty insight options removed switched multi previous intro out offer_callback same converted cancelled held line packs shelf place_now which who_check recall""".split()
 TEXT = {}
 def language(name, text):
     lines = text.strip().splitlines()
@@ -53,6 +53,7 @@ Noted: you have {qty} packs of {name} left.
 Shall I place this order now? Please say yes or no.
 Which product should the {qty} packs be? Please tell me the product and pack size.
 Sorry, just to be sure: is this {shop} itself? Please say yes or no.
+Last time you took {last} packs of {name}, {days} days ago. How many packs this time?
 """)
 language('Hindi', """
 नमस्ते, मैं मारिको की एआई बिक्री सहायक हूँ। क्या मेरी बात {shop} से हो रही है और आपके पास दो मिनट हैं?
@@ -99,6 +100,7 @@ language('Hindi', """
 क्या मैं यह ऑर्डर अभी पक्का कर दूँ? कृपया हाँ या ना कहिए।
 {qty} पैक किस सामान के भेजूँ? सामान का नाम और पैक का आकार बताइए।
 माफ़ कीजिए, पक्का करने के लिए: क्या यह {shop} ही है? कृपया हाँ या ना में बताइए।
+आपने {days} दिन पहले {name} के {last} पैक लिए थे। इस बार कितने पैक चाहिए?
 """)
 language('Tamil', """
 வணக்கம். நான் மாரிகோவின் தானியங்கி விற்பனை உதவியாளர். இது {shop} தானா? இப்போது பேசலாமா?
@@ -145,6 +147,7 @@ language('Tamil', """
 இந்த ஆர்டரை இப்போது உறுதி செய்யட்டுமா? ஆம் அல்லது இல்லை என்று சொல்லுங்கள்.
 {qty} பேக் எந்தப் பொருள்? பொருளின் பெயரையும் பேக் அளவையும் சொல்லுங்கள்.
 மன்னிக்கவும், உறுதிப்படுத்த: இது {shop} தானா? ஆம் அல்லது இல்லை என்று சொல்லுங்கள்.
+{days} நாட்களுக்கு முன் {name} {last} பேக் வாங்கினீர்கள். இந்த முறை எத்தனை பேக் வேண்டும்?
 """)
 language('Marathi', """
 नमस्कार, मी मारिकोची स्वयंचलित विक्री सहाय्यक आहे. हे {shop} आहे का? आता बोलायला वेळ आहे का?
@@ -191,6 +194,7 @@ language('Marathi', """
 ही ऑर्डर आता नक्की करू का? कृपया हो किंवा नाही सांगा.
 {qty} पॅक कोणत्या मालाचे पाठवू? मालाचे नाव आणि पॅकचा आकार सांगा.
 माफ करा, खात्री करण्यासाठी: हे {shop} च आहे का? कृपया हो किंवा नाही सांगा.
+{days} दिवसांपूर्वी {name} चे {last} पॅक घेतले होते. या वेळी किती पॅक हवे आहेत?
 """)
 language('Gujarati', """
 નમસ્તે, હું મારિકોની સ્વચાલિત વેચાણ સહાયક છું. શું આ {shop} છે અને અત્યારે વાત થઈ શકે?
@@ -237,6 +241,7 @@ language('Gujarati', """
 આ ઓર્ડર હમણાં પાકો કરું? કૃપા કરીને હા કે ના કહો.
 {qty} પેક કયા સામાનના મોકલું? સામાનનું નામ અને પેકનું કદ જણાવો.
 માફ કરશો, ખાતરી માટે: શું આ {shop} જ છે? કૃપા કરીને હા કે ના કહો.
+{days} દિવસ પહેલાં તમે {name} ના {last} પેક લીધા હતા. આ વખતે કેટલા પેક જોઈએ?
 """)
 language('Telugu', """
 నమస్కారం, నేను మారికో ఆటోమేటెడ్ సేల్స్ సహాయకురాలిని. ఇది {shop} కదా? ఇప్పుడు మాట్లాడవచ్చా?
@@ -283,6 +288,7 @@ language('Telugu', """
 ఈ ఆర్డర్‌ను ఇప్పుడు ఖరారు చేయమంటారా? దయచేసి అవును లేదా కాదు చెప్పండి.
 {qty} ప్యాక్‌లు ఏ సరుకువి పంపాలి? సరుకు పేరు, ప్యాక్ సైజు చెప్పండి.
 క్షమించండి, నిర్ధారించుకోవడానికి: ఇది {shop} నేనా? దయచేసి అవును లేదా కాదు అని చెప్పండి.
+{days} రోజుల క్రితం {name} {last} ప్యాకులు తీసుకున్నారు. ఈసారి ఎన్ని ప్యాక్‌లు కావాలి?
 """)
 language('Kannada', """
 ನಮಸ್ಕಾರ, ನಾನು ಮಾರಿಕೋದ ಸ್ವಯಂಚಾಲಿತ ಮಾರಾಟ ಸಹಾಯಕಿ. ಇದು {shop} ಅಲ್ಲವೇ? ಈಗ ಮಾತನಾಡಬಹುದೇ?
@@ -329,6 +335,7 @@ language('Kannada', """
 ಈ ಆರ್ಡರ್ ಅನ್ನು ಈಗ ಖಚಿತಪಡಿಸಲೇ? ದಯವಿಟ್ಟು ಹೌದು ಅಥವಾ ಇಲ್ಲ ಎಂದು ಹೇಳಿ.
 {qty} ಪ್ಯಾಕ್ ಯಾವ ಸರಕಿನದು ಕಳುಹಿಸಲಿ? ಸರಕಿನ ಹೆಸರು ಮತ್ತು ಪ್ಯಾಕ್ ಗಾತ್ರ ಹೇಳಿ.
 ಕ್ಷಮಿಸಿ, ಖಚಿತಪಡಿಸಿಕೊಳ್ಳಲು: ಇದು {shop} ತಾನೇ? ದಯವಿಟ್ಟು ಹೌದು ಅಥವಾ ಇಲ್ಲ ಎಂದು ಹೇಳಿ.
+{days} ದಿನಗಳ ಹಿಂದೆ {name} {last} ಪ್ಯಾಕ್ ತೆಗೆದುಕೊಂಡಿದ್ದಿರಿ. ಈ ಬಾರಿ ಎಷ್ಟು ಪ್ಯಾಕ್ ಬೇಕು?
 """)
 language('Malayalam', """
 നമസ്കാരം, ഞാൻ മാരിക്കോയുടെ ഓട്ടോമാറ്റിക് വിൽപ്പന സഹായി. ഇത് {shop} ആണോ? ഇപ്പോൾ സംസാരിക്കാമോ?
@@ -375,6 +382,7 @@ language('Malayalam', """
 ഈ ഓർഡർ ഇപ്പോൾ ഉറപ്പിക്കട്ടേ? ദയവായി അതെ അല്ലെങ്കിൽ ഇല്ല എന്ന് പറയൂ.
 {qty} പാക്ക് ഏത് സാധനമാണ് അയയ്ക്കേണ്ടത്? സാധനത്തിന്റെ പേരും പാക്ക് വലുപ്പവും പറയൂ.
 ക്ഷമിക്കണം, ഉറപ്പാക്കാൻ: ഇത് {shop} തന്നെയാണോ? ദയവായി അതെ അല്ലെങ്കിൽ ഇല്ല എന്ന് പറയൂ.
+{days} ദിവസം മുമ്പ് {name} {last} പാക്ക് വാങ്ങി. ഇത്തവണ എത്ര പാക്ക് വേണം?
 """)
 language('Bengali', """
 নমস্কার, আমি মারিকোর স্বয়ংক্রিয় বিক্রয় সহকারী। এটি কি {shop}? এখন কথা বলা যাবে?
@@ -421,6 +429,7 @@ language('Bengali', """
 এই অর্ডারটি এখন নিশ্চিত করব? দয়া করে হ্যাঁ বা না বলুন।
 {qty} প্যাক কোন জিনিসের পাঠাব? জিনিসের নাম আর প্যাকের মাপ বলুন।
 দুঃখিত, নিশ্চিত হওয়ার জন্য: এটা কি {shop}-ই? দয়া করে হ্যাঁ বা না বলুন।
+{days} দিন আগে {name} এর {last} প্যাক নিয়েছিলেন। এবার কত প্যাক লাগবে?
 """)
 language('Odia', """
 ନମସ୍କାର, ମୁଁ ମାରିକୋର ସ୍ୱୟଂଚାଳିତ ବିକ୍ରୟ ସହାୟକ। ଏହା {shop} କି? ଏବେ କଥା ହେବାକୁ ସମୟ ଅଛି କି?
@@ -467,6 +476,7 @@ language('Odia', """
 ଏହି ଅର୍ଡର ଏବେ ପକ୍କା କରିବି କି? ଦୟାକରି ହଁ କିମ୍ବା ନା କୁହନ୍ତୁ।
 {qty} ପ୍ୟାକ୍ କେଉଁ ଜିନିଷର ପଠାଇବି? ଜିନିଷର ନାମ ଓ ପ୍ୟାକ୍ ଆକାର କୁହନ୍ତୁ।
 କ୍ଷମା କରିବେ, ନିଶ୍ଚିତ ହେବା ପାଇଁ: ଏହା କ’ଣ {shop} ହିଁ? ଦୟାକରି ହଁ କିମ୍ବା ନା କୁହନ୍ତୁ।
+{days} ଦିନ ପୂର୍ବେ {name} ର {last} ପ୍ୟାକ ନେଇଥିଲେ। ଏଥର କେତେ ପ୍ୟାକ୍ ଦରକାର?
 """)
 language('Assamese', """
 নমস্কাৰ, মই মাৰিকোৰ স্বয়ংক্ৰিয় বিক্ৰী সহায়ক। এইখন {shop} নে? এতিয়া কথা পাতিব পাৰিবনে?
@@ -513,4 +523,5 @@ language('Assamese', """
 এই অৰ্ডাৰটো এতিয়া নিশ্চিত কৰিমনে? অনুগ্ৰহ কৰি হয় বা নহয় কওক।
 {qty} পেক কোনটো সামগ্ৰীৰ পঠিয়াম? সামগ্ৰীৰ নাম আৰু পেকৰ আকাৰ কওক।
 ক্ষমা কৰিব, নিশ্চিত হ’বলৈ: এইটো {shop}-েই নে? অনুগ্ৰহ কৰি হয় বা নহয় বুলি কওক।
+{days} দিন আগতে {name} ৰ {last} পেক লৈছিল। এইবাৰ কিমান পেক লাগিব?
 """)

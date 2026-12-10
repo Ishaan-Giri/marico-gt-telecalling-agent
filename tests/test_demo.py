@@ -4,6 +4,7 @@ from threading import Barrier
 
 from tests.call_case import RetailerCall
 from tradecall.agent import Problem
+from tradecall.languages import TEXT
 
 
 class DemoReplays(RetailerCall):
@@ -131,7 +132,7 @@ class DemoReplays(RetailerCall):
         self.identify('haan')
         reply = self.turn('aap kaun bol rahe ho?')
         self.assertIn('मारिको', reply)
-        self.assertIn(self.call['offered']['name'], reply, 'The open recommendation must be repeated')
+        self.assertIn(TEXT['Hindi']['need'], reply, 'The open question must be asked again')
 
     def test_quantity_survives_the_which_pack_question(self):
         self.identify()

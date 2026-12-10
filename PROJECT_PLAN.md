@@ -223,6 +223,8 @@ Decision: keep the default. Model-first made three times the model calls and was
 
 **Pre-freeze check (10 Dec, current code).** Held-out set unchanged: rules 2/12, default 4/12, follow-ups 12/12, no wrong orders. A live-server smoke test found one more bug, in a planned gate check: “15 ki jagah 20 kar do” said while the agent was offering another product changed the offered product. Now a count correction (“X ki jagah Y”, “Y instead of X”, “Y, not X”, “X nahi, Y”) whose old number is exactly one basket line's count changes that line. 2 tests (both failed before). Replayed live: 15 → 20 on Parachute, then the repeated-order confirmation placed it. 226 tests.
 
+**Need-first opening (10 Dec, from a review of live calls).** Every call opened with the most overdue product and a number (“9 liye the, kya 9 chahiye?”), then one cross-sell, then the total, so calls sounded alike and tended to end at two items. Now, as in the brief's sample dialogue: after the identity check the agent asks what is running low; when a product the outlet has bought comes up it gives the last purchase as context and asks for the count (new `recall` line, 11 languages), without proposing one; it suggests a product and a count only when asked (“aap hi bata do”, “kya bhejna hai?”). The single cross-sell and the full read-back stay (the brief's dialogue has both). Also fixed: “nahi bas” to an offer reads back the order (it was “not heard”). Held-out set unchanged (rules 2/12, default 4/12, no wrong orders). 230 tests.
+
 Agreed on 9 December at 22:30 IST, when the deadline moved to the end of 10 December. Code changes stop at the freeze; after it, only slides, packaging and the video.
 
 | When | Work | Who |

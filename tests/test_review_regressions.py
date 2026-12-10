@@ -156,6 +156,7 @@ class Volumes(RetailerCall):
 class SameAsLastTime(RetailerCall):
     def test_names_the_product_and_quantity_before_adding(self):
         self.identify()
+        self.turn('aap hi bata do')                        # an open suggestion: Parachute Aloe Vera 200 ml
         reply = self.turn('ok send the same as last time')
         self.assertIn('Parachute Advansed Aloe Vera 200 ml', reply)
         self.assertIn('9 पैक', reply)
@@ -199,6 +200,7 @@ class SarvamDevanagari(RetailerCall):
 
     def test_chahiye_accepts_the_suggestion(self):
         self.identify('जी बोलिए।')
+        self.turn('आप ही बताइए')
         self.turn('जी चाहिए।')
         self.assertEqual(self.call['cart'], {'P005': 9})
 
@@ -207,6 +209,7 @@ class SarvamDevanagari(RetailerCall):
             with self.subTest(words=words):
                 self.call = self.desk.start('R002')
                 self.identify()
+                self.turn('aap bataiye kya bhejna hai')
                 self.turn(words)
                 self.assertEqual(self.call['cart'], {'P005': 9})
 
@@ -249,6 +252,7 @@ class SecondLiveSession(RetailerCall):
 
     def test_nahi_chahiye_to_a_suggestion_moves_on_without_ending(self):
         self.identify()
+        self.turn('aap hi bata do')
         self.assertEqual(self.turn('नहीं चाहिए।'), HI['need'])
         self.assertEqual(self.call['phase'], 'shopping')
 
@@ -716,6 +720,7 @@ class LiveCallsNinthDecember(RetailerCall):
             with self.subTest(words=words):
                 self.call = self.desk.start('R042')
                 self.identify('हाँ बोलो')
+                self.turn('aap hi bata do')
                 offered = self.call['offered']
                 self.turn(words)
                 self.basket({offered['sku']: offered['qty']})
@@ -1026,6 +1031,7 @@ class CompoundTurns(RetailerCall):
     def start_r007(self):
         self.call = self.desk.start('R007')
         self.identify()
+        self.turn('aap hi bata do')                        # asked, the agent suggests the most due product
         self.assertEqual(self.call['pending'], ['P018'])   # suggested: Nihar Naturals 500 ml
 
     def complaint(self):
@@ -1246,3 +1252,37 @@ class CorrectionDuringAnOffer(RetailerCall):
         self.turn('5 ki jagah 2 kar do')
         self.assertEqual(self.call['cart'].get('P001'), 15)
         self.assertNotIn(offered.get('sku', 'none'), [k for k, q in self.call['cart'].items() if q == 5])
+
+
+class NeedFirstOpening(RetailerCall):
+    """10 Dec review: every call opened with "you took 9 last time, want 9?" and ended at two items. As in the
+    brief's sample dialogue, the agent now asks what is needed, gives history as context when a product comes
+    up, and suggests a count only when asked."""
+
+    def test_opens_by_asking_what_is_needed(self):
+        self.identify()
+        self.assertEqual(self.call['transcript'][-1]['text'], HI['need'])
+        self.assertIsNone(self.call['offered'])
+
+    def test_a_named_product_gets_its_history_and_an_open_count_question(self):
+        self.identify()
+        reply = self.turn('parachute aloe vera kam hai')
+        self.assertIn('9 पैक लिए थे', reply)              # R002's last purchase, as context
+        self.assertTrue(reply.endswith('इस बार कितने पैक चाहिए?'), reply)
+        self.basket({})
+        self.turn('12')
+        self.basket({'P005': 12})
+
+    def test_asked_to_suggest_the_agent_recommends_a_count(self):
+        self.identify()
+        reply = self.turn('aap hi bata do kya bhejna hai')
+        self.assertEqual(self.call['offered']['sku'], 'P005')
+        self.assertIn('क्या इस बार', reply)
+
+    def test_nahi_bas_to_the_cross_sell_reads_back(self):
+        self.identify()
+        self.turn('पैराशूट 500 ml 6 पैक और Saffola Active 1 litre 2')
+        self.assertEqual(self.call['phase'], 'cross')
+        self.turn('nahi bas')
+        self.assertEqual(self.call['phase'], 'review')
+        self.basket({'P001': 6, 'P008': 2})

@@ -16,7 +16,7 @@ Each scenario below starts with a new call to R002 and the reply "haan ji boliye
 | Retailer says | Agent does |
 |---|---|
 | *(Start call)* | Greets in Hindi as an automated assistant and asks whether it's Modern Kirana Store |
-| haan bataiye, parachute ka stock thoda kam hai | Verifies the outlet and recommends the most overdue Parachute product from history: Aloe Vera 200 ml, 9 packs, last bought 42 days ago |
+| haan bataiye, parachute ka stock thoda kam hai | Verifies the outlet, gives the outlet's last Parachute purchase as context (Aloe Vera 200 ml, 9 packs, 42 days ago) and asks how many this time, as in the brief's dialogue. If the retailer only says “haan ji”, it asks what is running low; “aap hi bata do” gets a suggestion with a count |
 | 500 ml ke 15 aur 200 ml ke 10 de dijiye | Adds Parachute Coconut Oil 500 ml × 15 and 200 ml × 10. Offers one cross-sell: Saffola Active 1 litre × 3 |
 | haan, saffola 3 pack bhej do | Adds the offered Saffola Active × 3, then reads back every line and the total (₹3,948) |
 | haan confirm kar dijiye | Places the order and gives the order ID |
@@ -113,5 +113,5 @@ A second “nahi” ends the call with no task. “Phone mat karna” (don't cal
 ## Questions the panel may ask
 
 - **Where's the AI?** The agent interprets free speech in 11 languages, including Hinglish numbers, sizes and corrections. It ranks products from purchase history and picks one cross-sell per call. Prices, stock and order commitment stay deterministic on purpose, so the agent can never invent a price or place an unconfirmed order. With a Sarvam key, a language model (sarvam-105b) reads turns the rules can't parse and names a structured action that the rules then validate. On 12 held-out conversations nobody on the team had read, it raised fully correct calls from 2 to 4 with no wrong orders, and it can never place an order itself.
-- **How do you know it works?** `python -B -m unittest discover -s tests -v` runs 226 tests in about 35 seconds, including all 19 workbook scenarios and 20 retailer wordings found in our own review that earlier tests missed.
+- **How do you know it works?** `python -B -m unittest discover -s tests -v` runs 230 tests in about 35 seconds, including all 19 workbook scenarios and 20 retailer wordings found in our own review that earlier tests missed.
 - **What does it cost?** ₹0 without a key, or about ₹3–4 per call with Sarvam voice. D and E estimate ₹4–13 per 3-minute call in production, against about ₹19.50 for a human telecaller.
