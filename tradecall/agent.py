@@ -689,9 +689,15 @@ class Desk:
 
     def size_answer(self,part,options):
         """Answering "which pack?" with a size alone: "50" or "50 litre" picks the one option sized 50."""
+        if set(re.findall('[a-z]+',part))&TERMS:
+            return part  # a product is named: grounding reads its size; a count here is not a size
         sizes={k:Decimal(self.cat.products[k]['Pack_Size'].split()[0]) for k in options}
+        family=lambda unit:'mass' if unit in ('g','kg') else 'volume'
         for n in re.findall(r'(?<![\d.])\d+(?:\.\d+)?(?![\d.])',part):
-            match=[k for k,v in sizes.items() if v==Decimal(n)]
+            unit=re.search(rf'(?<![\d.]){re.escape(n)}\s*(ml|litre|kg|g)\b',part)
+            # "500 ग्राम" never picks a 500 ml bottle: a unit that was said must be the pack's kind of unit.
+            match=[k for k,v in sizes.items() if v==Decimal(n)
+                   and (not unit or family(unit[1])==family(self.cat.products[k]['Pack_Size'].split()[1]))]
             if len(match)==1:
                 pack=normalize(self.cat.products[match[0]]['Pack_Size'])
                 return re.sub(rf'(?<![\d.]){re.escape(n)}(?:\s*(?:ml|litre|kg|g)\b)?',pack,part,count=1)
@@ -707,6 +713,9 @@ class Desk:
               or pack and normalize(self.cat.products[k]['Pack_Size']).replace(' ','')==pack[1]+pack[2]]
         if len(fits)>1 and pack:
             fits=[k for k in fits if (terms[k]-shared)&words] or fits
+            sized=[k for k in fits if normalize(self.cat.products[k]['Pack_Size']).replace(' ','')==pack[1]+pack[2]]
+            if len(sized)==1:
+                return sized[0]  # "Saffola Oats 500 g": the name narrows to the oats, the size picks one
         return fits[0] if len(fits)==1 else None
 
     def compound(self,s,text):
@@ -1263,6 +1272,10 @@ class Desk:
                 narrowed = [k for k in ids if k in prior]
                 if narrowed:
                     ids = narrowed
+                said=PACK.search(part)
+                sized=[k for k in ids if said and normalize(self.cat.products[k]['Pack_Size']).replace(' ','')==said[1]+said[2]]
+                if len(ids)>1 and len(sized)==1:
+                    ids=sized  # "Saffola Oats 500 g": the name narrows to the oats, the size picks one
             if phase in ('quantity','alternative') and len(ids)>1 and s['pending'] and s['pending'][0] in ids:
                 ids=s['pending'][:1]  # "Only 1 Saffola Gold 1 L available" - "chalo saffola 1 hi de do": that pack
             if not ids:

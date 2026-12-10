@@ -1348,3 +1348,20 @@ class SpokenGateTenthDecember(RetailerCall):
         self.turn('पिछली बार आप लोगों ने हेयर क्रीम डैमेज भेजी थी।')
         self.assertEqual([kind for kind, _ in self.tasks()], ['complaint'])
         self.basket({})
+
+    def test_name_and_size_answer_which_pack(self):
+        self.call = self.desk.start('R061')
+        self.identify('हाँ, कहो।')
+        self.turn('सफोला के डब्बे खत्म हो गए हैं, 5 भेज दो।')
+        self.assertEqual(self.call['phase'], 'disambiguate')
+        self.turn('सफोला ओट्स 500 ग्राम के 5 पैकेट भेज दो।')
+        self.basket({'P009': 5})
+
+    def test_grams_never_pick_a_bottle(self):
+        self.call = self.desk.start('R061')
+        self.identify('हाँ, कहो।')
+        self.turn('parachute')
+        self.assertEqual(self.call['phase'], 'disambiguate')
+        self.turn('500 ग्राम')                            # the only gram pack is hair cream: said aloud as 5 × 100 g
+        self.assertNotIn('P001', self.call['pending'])
+        self.assertNotIn('P001', self.call['cart'])
