@@ -210,6 +210,8 @@ def normalize(text):
     text = re.sub(rf'(?<!\S){neg}\s+(\d+)\s+{neg}\s+(\d+)(?!\S)', r'\2', text)
     text = re.sub(rf'^{neg}\s+\d+\s+(?=(?:make it|make|change to|change it to|kar|karo|kardo)?\s*\d+(?:\s|$))', '', text)
     text = re.sub(r'(?<!\S)(\d+)\s+(?:nahi|nahin|no|नहीं|नही)\s+(\d+)(?!\S)', r'\2', text)
+    # A count turned down, then the wanted one: "8 पैक नहीं चाहिए, 20 पैक रखिए", "8 pack nahi, 20 bhejo".
+    text = re.sub(rf'(?<!\S)\d+\s+(?:(?:packs?|packets?|pieces?|पैक)\s+)?{neg}(?:\s+(?:chahiye|chaahiye|chaiye|चाहिए))?\s+(?=.*\d)', '', text)
     return re.sub(r'^(?:nahi|nahin|no|नहीं|नही)\s+(?=\d+\s+\S)', '', text)
 
 PACK = re.compile(r'(?<![\w.])(\d+(?:\.\d+)?)\s*(ml|litre|kg|g)\b',re.I)

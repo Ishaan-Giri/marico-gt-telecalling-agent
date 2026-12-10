@@ -1178,3 +1178,42 @@ class UnclearListener(RetailerCall):
         reply = self.turn('हाँ जी, बताइए')
         self.assertTrue(self.call['verified'])
         self.assertNotEqual(reply, self.direct_question())
+
+
+class SimulatedRetailerGaps(RetailerCall):
+    """Two wordings the simulated retailers (tools/simulate_retailers.py) used on 10 December."""
+
+    def drafted(self):
+        self.identify()
+        self.turn('पैराशूट 500 ml 15 पैक')
+        self.turn('Review order')
+        self.assertEqual(self.call['phase'], 'review')
+
+    def test_a_go_ahead_that_repeats_the_read_back_places_the_order(self):
+        for words in ('Haan, yahi order hai. 15 pack Parachute 500 ml. Confirm kar dijiye.',
+                      'हाँ, यही ऑर्डर है। 15 पैक पैराशूट 500 ml. कन्फर्म कर दीजिए।'):
+            with self.subTest(words=words):
+                self.call = self.desk.start('R002')
+                self.drafted()
+                self.turn(words, final=True)
+                self.assertEqual(len(self.orders()), 1)
+
+    def test_a_repeat_with_anything_different_does_not_place_it(self):
+        for words in ('Haan, 20 pack Parachute 500 ml, confirm kar dijiye',
+                      '15 pack Parachute 500 ml aur 2 Saffola Gold, confirm',
+                      'Nahi ruko, 15 pack Parachute 500 ml',
+                      '15 pack Parachute 500 ml confirm kar doge?'):
+            with self.subTest(words=words):
+                self.call = self.desk.start('R002')
+                self.drafted()
+                self.turn(words)
+                self.assertEqual(self.orders(), [])
+
+    def test_a_count_turned_down_then_the_wanted_count(self):
+        for words in ('parachute 500 ml 8 pack nahi chahiye, 20 pack rakhiye',
+                      'पैराशूट 500 ml नहीं, 8 पैक नहीं चाहिए। 20 पैक रखिए।'):
+            with self.subTest(words=words):
+                self.call = self.desk.start('R002')
+                self.identify()
+                self.turn(words)
+                self.basket({'P001': 20})

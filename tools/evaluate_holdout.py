@@ -13,7 +13,7 @@ Two runners:
   "yes" to the identity check, or "no" to an optional product offer. It never confirms an order,
   never invents content, and inserts at most three replies per call.
 
-    python3 tools/evaluate_holdout.py [retailer-holdout-v1.json] [--rules-only] [--follow-cues] [--default-only]
+    python3 tools/evaluate_holdout.py [retailer-holdout-v1.json] [--rules-only] [--follow-cues] [--default-only | --model-first-only]
     TRADECALL_LLM=gemini python3 tools/evaluate_holdout.py   # the same comparison with Gemini
 """
 import json
@@ -206,8 +206,11 @@ def main():
         print('\nNo model key (Sarvam or Gemini): the model run was skipped.')
         return
     modes = list(understanding_modes())
-    if '--default-only' in sys.argv:  # fewer model calls, e.g. on a free-tier key
+    # Fewer model calls, e.g. on a free-tier key: --default-only, or --model-first-only.
+    if '--default-only' in sys.argv:
         modes = modes[1:2]
+    elif '--model-first-only' in sys.argv:
+        modes = modes[2:3]
     for name, ask in modes:
         with_model, calls = evaluate(catalog, cases, ask, follow)
         report(f'{name}, {runner}', with_model, calls)

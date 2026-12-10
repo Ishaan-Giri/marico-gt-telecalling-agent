@@ -196,6 +196,9 @@ def words_of(t):
     return [w for w in (x.strip(".,!?।;:'\"") for x in t.split()) if w]
 
 
+HOLD_BACK=re.compile(r"\b(?:nahi|nahin|nhi|no|not|mat|ruko|ruk|wait|hold|cancel|change|badal|badlo|kam|zyada|more|less|instead|jagah)\b|नहीं|नही|मत|रुको|रुकिए|बदल|कम|ज़्यादा|जगह")
+
+
 def confirms_read_back(raw):
     """An explicit go-ahead with extra words, as in the brief's "Haan, confirm kar dijiye".
 
@@ -684,6 +687,26 @@ class Desk:
             return False  # a bare number; an opt-out
         return True
 
+    def echoes_cart(self,s,raw):
+        """"Haan, yahi order hai. 13 pack Parachute Jasmine 200 ml. Confirm kar dijiye": a go-ahead that repeats the
+        read-back. Binds only if every count, size and product said is the basket's own and nothing else is asked for."""
+        if not s['cart'] or '?' in raw or HOLD_BACK.search(clean(raw)):
+            return False
+        norm=normalize(clean(raw))
+        if not re.search(r'\d',norm):
+            return False  # without the restated order, confirms_read_back decides
+        names=set()
+        for sku,qty in s['cart'].items():
+            p=self.cat.products[sku]
+            names|=set(normalize(p['Product_Name']).split())|set(normalize(p['Pack_Size']).split())
+            norm=re.sub(rf'(?<![\w.]){volume(p):g}\s*(?:ml|g)\b|(?<![\w.]){p["Pack_Size"].split()[0]}\s*{p["Pack_Size"].split()[1]}\b',' ',norm)
+            norm=re.sub(rf'(?<![\w.]){qty}(?![\w.])',' ',norm)
+        left=[w for w in words_of(norm) if w not in names]
+        if re.search(r'\d',' '.join(left)) or set(left)&TERMS:
+            return False  # another number or product: a change, not a confirmation
+        text=' '.join(left)
+        return any(w in YES for w in left) or any(contains(text,c) for c in CONFIRM+YES)
+
     def supported(self,s,action,heard):
         """Keep SKU and quantity under application control: the retailer's words must support them."""
         # A product named in a complaint ("Gold ki jagah Active aaya tha") is about a past delivery, not this order.
@@ -865,7 +888,7 @@ class Desk:
                 and not re.search(r'\d',normalize(raw)) and not set(re.findall('[a-z]+',normalize(raw)))&TERMS:
             # "Can you confirm?" asks; it does not approve. Ask the one question that settles it.
             return say(s,'place_now') if s.get('confirmable',True) and not s.get('via_model') else self.review(s)
-        if s['phase']=='review' and not s.get('via_model') and not agreement(t)[0] and confirms_read_back(raw):
+        if s['phase']=='review' and not s.get('via_model') and not agreement(t)[0] and (confirms_read_back(raw) or self.echoes_cart(s,raw)):
             # "Haan sahi hai, laga do order" right after the read-back: explicit, so it binds like "yes".
             return self.commit(db,s) if s.get('confirmable',True) else self.review(s)
         if s['verified'] and s['cart'] and s['phase'] in ('review','shopping') and not s.get('via_model') and not agreement(t)[0] \
