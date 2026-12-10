@@ -681,7 +681,7 @@ class Desk:
         t=clean(text)
         if confidence is not None and confidence<0.65:
             return False  # unclear audio is asked again, never interpreted
-        if t in YES or t in NO or t in CONFIRM or agreement(t)[0] or s['phase']=='review' and (confirms_read_back(text) or defers(text)):
+        if t in YES or t in NO or t in CONFIRM or agreement(t)[0] or s['phase']=='review' and (confirms_read_back(text) or self.echoes_cart(s,text) or defers(text)):
             return False  # explicit yes, no, confirmation and a deferred decision stay with the rules
         if re.fullmatch(r'\d+',normalize(text)) or INDEX.predict(t)=='stop':
             return False  # a bare number; an opt-out
