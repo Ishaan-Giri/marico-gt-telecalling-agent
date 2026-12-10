@@ -4,11 +4,19 @@ A working prototype of an outbound sales agent. It calls a General Trade retaile
 
 It runs on Python's standard library and Chrome's built-in speech features, with no account or API key needed. With a Sarvam AI key, it switches to Sarvam's Indian-language speech recognition and voices instead. That's optional and paid per use, and Sarvam's ₹100 sign-up credit covers about 25 demo calls.
 
+## Try it in one click
+
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/Ishaan-Giri/marico-gt-telecalling-agent?quickstart=1)
+
+Click the badge and create the codespace. It installs nothing beyond Python and starts the call desk by itself. When the **Call desk** port opens in a new browser tab, pick an outlet (R002, Modern Kirana Store, is a good start) and press **Start call**. Type the retailer's replies, or use the microphone in Chrome or Edge. No API key is needed: without one, the agent runs on its rules and the browser's own speech. Calls are timed at the start of each outlet's calling window, so the demo works at any hour.
+
 ## Run it
 
-You need Python 3.10 or later and Google Chrome (or Microsoft Edge) for voice.
+You need Python 3.10 or later and Google Chrome (or Microsoft Edge) for voice. Nothing to install: it uses only the standard library.
 
 ```bash
+git clone https://github.com/Ishaan-Giri/marico-gt-telecalling-agent.git
+cd marico-gt-telecalling-agent
 python3 app.py
 ```
 
