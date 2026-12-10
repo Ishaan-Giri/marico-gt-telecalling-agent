@@ -92,7 +92,10 @@ CALL_ME = re.compile(r"(?:\bcall|\bphone|कॉल|फोन|फ़ोन)\s*(?:
 NO_CALL = re.compile(r"\b(?:don'?t|do not|no need to|never|not)\s+(?:(?:book|schedule|arrange|set up|fix|need|want|a|any|the|me|us|to|again)\s+){0,3}"
                      r"(?:call|callback|call back|phone|ring)\b|\bno (?:need (?:for|of) )?(?:a )?(?:call|callback|call back|phone call)\b"
                      r"|\b(?:call|callback|call back|phone)\s+(?:(?:back|me|karne ki)\s+)?(?:mat|nahi|nahin|na|zaroorat nahi|ki zaroorat nahi)\b"
-                     r"|(?:कॉल|कॉलबैक|फोन|फ़ोन)\s*(?:बैक\s*)?(?:करने की\s*)?(?:मत|नहीं|ना|ज़रूरत नहीं|जरूरत नहीं)")
+                     r"|(?:कॉल|कॉलबैक|फोन|फ़ोन)\s*(?:बैक\s*)?(?:करने की\s*)?(?:मत|नहीं|ना|ज़रूरत नहीं|जरूरत नहीं)"
+                     # mixed script, as speech recognition writes it: "callback की कोई ज़रूरत नहीं"
+                     r"|(?:call|callback|call back|कॉल|कॉलबैक|फोन|फ़ोन)\s*(?:बैक\s*)?(?:(?:की|ki|ka|का|करने की|karne ki)\s*)?(?:(?:koi|कोई)\s*)?"
+                     r"(?:ज़रूरत|जरूरत|zaroorat|zarurat|jarurat)\s*(?:नहीं|nahi|nahin)")
 # "Don't cancel the order", "cancel mat karo": the retailer keeps the draft.
 NO_CANCEL = re.compile(r"\b(?:don'?t|do not|not|never|no need to)\s+(?:(?:want to|need to|have to)\s+)?cancel\b"
                        r"|\bcancel\s+(?:(?:the|my|order)\s+)?(?:mat|nahi|nahin|na|not)\b"

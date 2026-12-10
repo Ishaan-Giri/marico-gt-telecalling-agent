@@ -196,6 +196,9 @@ def words_of(t):
     return [w for w in (x.strip(".,!?।;:'\"") for x in t.split()) if w]
 
 
+GO_ON=re.compile(r"\b(?:bolo|boliye|boliyе|bataiye|batao|batayiye|go ahead|tell me|kya chahiye|kya kaam)\b|बोलो|बोलिए|बोलिये|बताइए|बताओ|क्या चाहिए|क्या काम")
+TALK_NOW=re.compile(r"\b(?:abhi|now)\s+(?:hi\s+)?(?:baat|bolo|boliye|batao|bataiye|talk|is fine)|\bbaat kar (?:lo|lijiye|lete)|\bgo ahead\b|"
+                    r"अभी\s+(?:ही\s+)?(?:बात|बोलो|बोलिए|बताओ|बताइए)|बात कर (?:लो|लीजिए|लेते)")
 THATS_ALL=re.compile(r"(?:(?:nahi|nahin|nahi ji|no|nope|नहीं|ji|जी|bhai|thanks|thank you)\s+)*(?:bas|बस|that's all|that is all|nothing else)(?:\s+(?:itna|इतना|itta))?(?:\s+(?:hi|ही))?(?:\s+(?:ji|जी|bhai|chahiye|चाहिए))*")
 ASK_ME=re.compile(r"\b(?:aap|ap|tum|you)\s+(?:hi\s+|khud\s+)?(?:bata|batao|bataiye|batayiye|bata do|suggest|recommend|decide|dekh)|"
                   r"\b(?:what|kya)\s+(?:should|do you)\s+(?:i|we)?\s*(?:order|take|suggest|recommend)|\b(?:suggest|recommend)\s+(?:something|karo|kijiye|kar do)|"
@@ -914,6 +917,15 @@ class Desk:
             if self.blocked(db,s['retailer']):
                 return self.close(db,s,'opt_out','stop')
         intent=INDEX.predict(t)
+        if s['phase']=='identity' and intent=='decline' and GO_ON.search(t) and not NO_CALL.search(t):
+            intent=None  # "haan, bolo, kya chahiye? time kam hai": go ahead, quickly; not a refusal
+        if s['phase']=='callback_offer' and TALK_NOW.search(t) and not NO_CALL.search(t):
+            # "Nahi, abhi baat kar lo": no to the callback, yes to talking now.
+            if not s['verified']:
+                s['phase']='identity'
+                return say(s,'verify',shop=self.cat.retailers[s['retailer']]['Retailer_Name'])
+            s['phase']='shopping'
+            return self.resume(s)
         if rejected_number(normalize(raw)):
             intent=None  # "7 nahi chahiye" turns down a number, not the order: handled below
         if s['phase']=='review' and s['cart'] and intent not in ('complaint','cancel','stop','wrong','human') and defers(raw):
@@ -1044,6 +1056,8 @@ class Desk:
         if s['phase']=='identity':
             words=t.replace(',',' ').split()
             refused=any(w in NO for w in words)
+            if refused and words and (words[0] in YES or ' '.join(words[:2]) in YES) and GO_ON.search(t) and not NO_CALL.search(t):
+                refused=False  # "haan, bolo, kya chahiye? time nahi hai zyada": yes, go ahead, quickly
             # "haan bataiye, parachute ka stock kam hai": an affirmative opening counts as consent.
             affirm=t in YES or bool(re.fullmatch(r"yes[, ]+(?:i am|this is|i'm|speaking|i have time|now is fine|go ahead|that.s right).*",t)) \
                 or (bool(words) and (words[0] in YES or ' '.join(words[:2]) in YES) and not refused)

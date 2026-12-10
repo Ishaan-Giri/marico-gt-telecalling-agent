@@ -1286,3 +1286,28 @@ class NeedFirstOpening(RetailerCall):
         self.turn('nahi bas')
         self.assertEqual(self.call['phase'], 'review')
         self.basket({'P001': 6, 'P008': 2})
+
+
+class CallbackOfferWordings(RetailerCall):
+    """30-retailer simulation, 10 Dec: three ways the callback offer went wrong."""
+
+    def test_yes_go_ahead_but_busy_verifies(self):
+        self.turn('हाँ, बात हो रही है। बोलो, क्या चाहिए? मेरे पास ज्यादा टाइम नहीं है।')
+        self.assertTrue(self.call['verified'])
+        self.assertEqual(self.call['transcript'][-1]['text'], HI['need'])
+
+    def test_no_callback_talk_now_carries_on(self):
+        self.turn('nahi abhi time nahi hai')
+        self.assertEqual(self.call['phase'], 'callback_offer')
+        self.turn('अरे नहीं, अभी बात कर लो। जल्दी बताओ क्या ऑर्डर देना है।')
+        self.assertIsNone(self.call['outcome'])
+        self.assertEqual(self.tasks(), [])
+        self.identify('haan')
+
+    def test_callback_ki_koi_zaroorat_nahi_books_nothing(self):
+        self.identify()
+        self.turn('नहीं आज कुछ नहीं चाहिए')
+        self.assertEqual(self.call['phase'], 'callback_offer')
+        self.turn('नहीं नहीं, callback की कोई ज़रूरत नहीं है। आज मैं कुछ भी order नहीं कर रहा।', final=True)
+        self.assertEqual(self.call['outcome'], 'declined')
+        self.assertEqual(self.tasks(), [])
