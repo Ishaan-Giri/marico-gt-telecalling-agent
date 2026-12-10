@@ -210,7 +210,8 @@ def main():
     if loaded:
         print('Loaded from .env: '+', '.join(loaded),flush=True)
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--port',type=int,default=8787)
+    parser.add_argument('--port',type=int,default=int(os.environ.get('PORT','8787')))
+    parser.add_argument('--host',default=os.environ.get('HOST','127.0.0.1'),help='0.0.0.0 to serve on a hosting platform')
     parser.add_argument('--no-model',action='store_true',help='rules only: never consult the language model')
     parser.add_argument('--understanding',choices=('fallback','model-first'),default=os.environ.get('TRADECALL_UNDERSTANDING','fallback'),
                         help='fallback (default): the model reads only turns the rules cannot parse; model-first: it plans most turns')
@@ -221,12 +222,12 @@ def main():
         os.environ['TRADECALL_LLM']=args.llm
     catalog=Catalog()
     initialize(args.db,catalog)
-    with ThreadingHTTPServer(('127.0.0.1',args.port),Handler) as server:
+    with ThreadingHTTPServer((args.host,args.port),Handler) as server:
         use_model=model.available() and not args.no_model
         first=use_model and args.understanding=='model-first'
         server.desk=Desk(args.db,catalog,model.interpret if use_model else None,model.plan if first else None,
                          splitter=model.plan if use_model and not first else None)
-        print(f'General Trade call desk: http://127.0.0.1:{server.server_port}',flush=True)
+        print(f'General Trade call desk: http://{"127.0.0.1" if args.host in ("0.0.0.0","") else args.host}:{server.server_port}',flush=True)
         print('Sarvam speech: '+('on (SARVAM_API_KEY is set)' if sarvam.available() else 'off (set SARVAM_API_KEY to enable)'),flush=True)
         print('Language model: '+(f'on ({model.name()}, model-first: it plans most turns; the rules validate)' if first
               else f'on ({model.name()}, for turns the rules cannot parse and turns that say several things at once)' if use_model else 'off (rules only)'),flush=True)

@@ -1,0 +1,15 @@
+# One-click deploy on Render: the call desk as a web service. SARVAM_API_KEY is asked for at deploy time
+# and stored as a Render secret (never in this repository).
+services:
+  - type: web
+    name: marico-gt-telecalling-agent
+    runtime: python
+    plan: free
+    buildCommand: echo "standard library only, nothing to install"
+    startCommand: python3 app.py --host 0.0.0.0
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.3
+      - key: SARVAM_API_KEY
+        sync: false
