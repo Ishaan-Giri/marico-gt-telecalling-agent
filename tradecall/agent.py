@@ -199,6 +199,7 @@ def words_of(t):
 GO_ON=re.compile(r"\b(?:bolo|boliye|boliyе|bataiye|batao|batayiye|go ahead|tell me|kya chahiye|kya kaam)\b|बोलो|बोलिए|बोलिये|बताइए|बताओ|क्या चाहिए|क्या काम")
 TALK_NOW=re.compile(r"\b(?:abhi|now)\s+(?:hi\s+)?(?:baat|bolo|boliye|batao|bataiye|talk|is fine)|\bbaat kar (?:lo|lijiye|lete)|\bgo ahead\b|"
                     r"अभी\s+(?:ही\s+)?(?:बात|बोलो|बोलिए|बताओ|बताइए)|बात कर (?:लो|लीजिए|लेते)")
+ALL_DONE=re.compile(r"\b(?:bas itna hi|bas itna|bas yahi|that's all|that is all|that's it|nothing else)\b|बस इतना ही|बस इतना|बस यही")
 THATS_ALL=re.compile(r"(?:(?:nahi|nahin|nahi ji|no|nope|नहीं|ji|जी|bhai|thanks|thank you)\s+)*(?:bas|बस|that's all|that is all|nothing else)(?:\s+(?:itna|इतना|itta))?(?:\s+(?:hi|ही))?(?:\s+(?:ji|जी|bhai|chahiye|चाहिए))*")
 ASK_ME=re.compile(r"\b(?:aap|ap|tum|you)\s+(?:hi\s+|khud\s+)?(?:bata|batao|bataiye|batayiye|bata do|suggest|recommend|decide|dekh)|"
                   r"\b(?:what|kya)\s+(?:should|do you)\s+(?:i|we)?\s*(?:order|take|suggest|recommend)|\b(?:suggest|recommend)\s+(?:something|karo|kijiye|kar do)|"
@@ -926,6 +927,17 @@ class Desk:
                 return say(s,'verify',shop=self.cat.retailers[s['retailer']]['Retailer_Name'])
             s['phase']='shopping'
             return self.resume(s)
+        if intent=='summary' and s['verified'] and not nested:
+            rest=ALL_DONE.sub(' ',t).strip(' ,.')
+            norm=normalize(rest)
+            if re.search(r'\d',norm) and set(re.findall('[a-z]+',norm))&TERMS:
+                # "Parachute 500 ml 6 packs, bas itna hi": the order, then the read-back; no cross-sell.
+                s['cross_seen']=True
+                reply=self.respond(db,s,rest,confidence,nested=True)
+                if s['cart'] and s['phase'] in ('shopping','cross','suggestion'):
+                    s.update(phase='shopping',offered=None,pending=[])
+                    return self.review(s)
+                return reply
         if rejected_number(normalize(raw)):
             intent=None  # "7 nahi chahiye" turns down a number, not the order: handled below
         if s['phase']=='review' and s['cart'] and intent not in ('complaint','cancel','stop','wrong','human') and defers(raw):
@@ -948,6 +960,25 @@ class Desk:
             tip=self.recommend(db,s)
             if tip:
                 return tip
+        if s['verified'] and s['phase'] in ('suggestion','cross') and s['offered']:
+            norm=normalize(t)
+            counts=re.findall(r'\d+',PACK.sub(' ',norm))
+            others=set(re.findall('[a-z]+',norm))&TERMS-set(normalize(s['offered']['name']).split())
+            if len(counts)==1 and not others and not PACK.search(norm) and not BOX.search(norm) and not HOLD_BACK.search(t) \
+                    and not QUESTION_FORM.search(raw) and not re.search(r"\b(?:make it|make that|change|actually|badal\w*|update)\b|बदल",t):
+                # "I would like 5 packs" to "3 packs of Saffola Active?": the offered product, the retailer's number.
+                o=s['offered']
+                s.update(phase='shopping',offered=None,pending=[])
+                return self.respond(db,s,f"{o['name']} {counts[0]} pack",confidence,nested=True)
+        if s['phase']=='disambiguate' and s['pending']:
+            names={self.cat.products[k]['Product_Name'] for k in s['pending']}
+            norm=normalize(t)
+            sizes=list(PACK.finditer(norm))
+            if len(names)==1 and len(sizes)>=2 and not set(re.findall('[a-z]+',norm))&TERMS:
+                # "1 litre ke 3 aur 5 litre ke 2" to "which pack?": each size is a line of that product.
+                name=names.pop()
+                s.update(phase='shopping',pending=[],offered=None)
+                return self.respond(db,s,PACK.sub(lambda m:f'{name} {m[0]}',norm),confidence,nested=True)
         swap=self.swap(s,raw)
         if swap:
             # "15 ki jagah 20 kar do" while another product is on offer: the 15 is a basket line, not the offer.

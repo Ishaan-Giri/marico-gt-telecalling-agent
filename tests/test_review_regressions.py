@@ -1311,3 +1311,40 @@ class CallbackOfferWordings(RetailerCall):
         self.turn('नहीं नहीं, callback की कोई ज़रूरत नहीं है। आज मैं कुछ भी order नहीं कर रहा।', final=True)
         self.assertEqual(self.call['outcome'], 'declined')
         self.assertEqual(self.tasks(), [])
+
+
+class SpokenGateTenthDecember(RetailerCall):
+    """The reduced spoken gate (10 Dec) and a review of the same build."""
+
+    def test_an_order_and_bas_itna_hi_in_one_breath_reads_back(self):
+        self.identify()
+        reply = self.turn('Parachute 500 ml 6 packs, bas itna hi')
+        self.basket({'P001': 6})
+        self.assertEqual(self.call['phase'], 'review')
+        self.assertIn('₹1,056', reply)
+
+    def test_a_different_count_for_the_offered_product_is_the_retailers(self):
+        self.identify()
+        self.turn('पैराशूट कोकोनट ऑयल 500 मिलीलीटर का 100 लगा दो।')
+        offered = self.call['offered']
+        self.turn('I would like 5 packs.')
+        self.assertEqual(self.call['cart'][offered['sku']], 5)
+
+    def test_two_sizes_answer_which_pack(self):
+        self.call = self.desk.start('R061')
+        self.identify('हाँ, बोलिए।')
+        self.turn('सफोला गोल्ड के 6 पैक बेच दो।')
+        self.assertEqual(self.call['phase'], 'disambiguate')
+        self.turn('1 लीटर के 3 पैकेट भेज दो और 5 लीटर के 2 पैकेट।')
+        self.basket({'P006': 3, 'P007': 2})
+
+    def test_bech_do_is_not_the_number_two(self):
+        self.identify()
+        self.turn('पैराशूट 500 ml के 3 बेच दो')
+        self.basket({'P001': 3})
+
+    def test_damage_in_devanagari_is_a_complaint(self):
+        self.identify()
+        self.turn('पिछली बार आप लोगों ने हेयर क्रीम डैमेज भेजी थी।')
+        self.assertEqual([kind for kind, _ in self.tasks()], ['complaint'])
+        self.basket({})

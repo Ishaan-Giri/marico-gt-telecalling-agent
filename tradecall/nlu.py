@@ -70,10 +70,10 @@ def ngrams(s):
 # A wrong or damaged delivery, described rather than named ("2 packet phate hue the",
 # "you sent Saffola Active instead of Gold"). "Wrong" alone may be an in-call correction,
 # so it counts only next to a word about what was delivered.
-DEFECT = re.compile(r"\b(?:damaged|broken|leak(?:ing|ed|y)?|torn|expired|defective|spoil(?:t|ed)|tampered"
+DEFECT = re.compile(r"\b(?:damaged?|broken|fut[aei]|phoot[aei]|leak(?:ing|ed|y)?|torn|expired|defective|spoil(?:t|ed)|tampered"
                     r"|phat[aei]|t(?:oo|u)t[aei]|kharab|returned|dented|pichk[aei]|expiry nikal\w*"
                     r"|seal (?:khul[aei]|t(?:oo|u)t[aei]|broken|open)\w*|(?:customer|grahak)\w* (?:ne )?wapas)\b"
-                    r"|फट[ाेी]|टूट[ाेी]|खराब|लीक|सील (?:खुल|टूट)|(?:ग्राहक|कस्टमर)\S* (?:ने )?वापस")
+                    r"|फट[ाेी]|टूट[ाेी]|फूट[ाेी]|डैमेज|ख़राब|खराब|लीक|सील (?:खुल|टूट)|(?:ग्राहक|कस्टमर)\S* (?:ने )?वापस")
 SHORT = re.compile(r"\b(?:kam (?:aay|ay|mil|diy)[aei]|less quantity|(?:received|got|sent) less|short (?:supply|delivered)"
                    r"|not delivered|never (?:arrived|came|delivered)|did(?:n't| not) (?:arrive|come|get delivered)"
                    r"|nahi?n? (?:aay|pahunch|pahuch)[aei])\b|कम (?:आय|मिल)|नहीं (?:आय|पहुँच|पहुंच)")
@@ -195,8 +195,8 @@ def normalize(text):
     text = re.sub(r'\b(\d+|two|three|four|five)\s+dozen\b',lambda m:str(12*int(WORDS.get(m[1],m[1]))),text)
     # Hindi "do"/"दो" is both the number two and the verb ending "give/do" ("bhej do", "kar do").
     # Fuse the verb form so only the numeral survives as a quantity.
-    text = re.sub(r'(?<!\S)(kar|de|bhej|hata|nikal|rakh|likh|bata|laga)\s+do(?![^\s,.!?।;:])', r'\1do', text)
-    text = re.sub(r'(?<!\S)(कर|दे|भेज|हटा|निकाल|रख|लिख|बता|लगा)\s+दो(?![^\s,.!?।;:])', r'\1दो', text)
+    text = re.sub(r'(?<!\S)(kar|de|bhej|bech|daal|dal|hata|nikal|rakh|likh|bata|laga|bhijwa|mangwa)\s+do(?![^\s,.!?।;:])', r'\1do', text)
+    text = re.sub(r'(?<!\S)(कर|दे|भेज|बेच|डाल|हटा|निकाल|रख|लिख|बता|लगा|भिजवा|मंगवा|मँगवा)\s+दो(?![^\s,.!?।;:])', r'\1दो', text)
     text = re.sub(r'(?<!\S)do(?=\s+(?:pack|packs|packet|packets|piece|pieces|peti|dabba|bottle|bottles|litre|liter|kg)\b)', '2', text)
     text = re.sub(r'(?<!\S)(ke|ka|ki)\s+do(?!\S)', r'\1 2', text)
     # "the aloe vera one", "that big one": a pronoun, not the number 1.
