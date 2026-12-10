@@ -539,6 +539,13 @@ class ModelFirst(RetailerCall):
         self.assertIn('₹84', reply)                        # Parachute 200 ml billing price
         self.assertIn('Outlet usually buys', self.asked[0])
 
+    def test_identity_stays_with_the_rules(self):
+        # 10 Dec simulation: model-first read every "haan" itself, so each yes counted as doubtful and calls ended.
+        self.plan({'action': 'yes', 'items': []})
+        self.identify('haan boliye, time hai thoda. kya chahiye?')
+        self.assertEqual(self.asked, [])
+        self.assertNotEqual(self.call['transcript'][-1]['text'], HI['who_check'].format(shop='x').split(':')[0])
+
     def test_a_pack_the_words_do_not_support_is_asked_not_guessed(self):
         self.identify()
         self.plan(self.order('P003', 5))                   # 1 litre: never said, never bought

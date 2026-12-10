@@ -685,6 +685,8 @@ class Desk:
             return False  # explicit yes, no, confirmation and a deferred decision stay with the rules
         if re.fullmatch(r'\d+',normalize(text)) or INDEX.predict(t)=='stop':
             return False  # a bare number; an opt-out
+        if not s['verified']:
+            return False  # who is on the line is the rules' call; the model reads only what they cannot (the fallback)
         return True
 
     def echoes_cart(self,s,raw):
