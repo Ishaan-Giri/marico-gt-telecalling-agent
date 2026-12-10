@@ -577,6 +577,30 @@ class Desk:
         # Answer first, then let the order part end the turn with its own question.
         return ' '.join(answers+[self.respond(db,s,' '.join(rest),confidence,nested=True)])
 
+    def swap(self,s,raw):
+        """A count correction whose old number is exactly one basket line's count, said as "X ki jagah Y",
+        "Y instead of X", "Y, not X" or "X nahi, Y": that line, rewritten as a plain order for Y packs."""
+        if not s['verified'] or not s['cart']:
+            return None
+        t=re.sub(r'[,.!?।]',' ',clean(raw))
+        m=(re.search(r'(?<!\S)(\d+)\s+(?:packs?\s+|पैक\s+)?(?:ki jagah|ke bajaye|ke bajay|ke badle|की जगह|के बजाय|के बदले|nahi|nahin|नहीं)\s+(\d+)(?!\S)',t)
+           or re.search(r'(?<!\S)(?:not|instead of)\s+(\d+)\s+(?:packs?\s+)?(?:but\s+|make it\s+)?(\d+)(?!\S)',t))
+        if m:
+            old,new=int(m[1]),int(m[2])
+        else:
+            m=re.search(r'(?<!\S)(\d+)\s+(?:packs?\s+)?(?:not|instead of|rather than)\s+(\d+)(?!\S)',t)
+            if not m:
+                return None
+            new,old=int(m[1]),int(m[2])
+        hits=[k for k,q in s['cart'].items() if q==old]
+        if len(hits)!=1 or old==new:
+            return None
+        p=self.cat.products[hits[0]]
+        named=set(re.findall('[a-z]+',normalize(raw)))&TERMS
+        if named-set(normalize(p['Product_Name']).split()):
+            return None  # another product is named: leave it to the usual reading
+        return f"{p['Product_Name']} {p['Pack_Size']} {new} pack"
+
     def past_offer(self,s,raw):
         """The rest of a turn that opens by declining the offered product and goes on to order another one."""
         clauses=[x for x in re.split(r'\s*[,.;!।]\s*',raw) if x.strip()]
@@ -880,6 +904,11 @@ class Desk:
             shelf=self.shelf(db,s,raw,confidence)
             if shelf is not None:
                 return shelf
+        swap=self.swap(s,raw)
+        if swap:
+            # "15 ki jagah 20 kar do" while another product is on offer: the 15 is a basket line, not the offer.
+            s.update(phase='shopping',offered=None,pending=[])
+            return self.respond(db,s,swap,confidence,nested=True)
         if s['verified'] and s['phase'] in ('suggestion','cross') and s['offered']:
             rest=self.past_offer(s,raw)
             if rest:

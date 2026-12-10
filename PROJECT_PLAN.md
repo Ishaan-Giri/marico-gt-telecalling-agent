@@ -221,6 +221,8 @@ The held-out set is being kept from the developer: `retailer-holdout-v1.json` is
 
 Decision: keep the default. Model-first made three times the model calls and was slower, and lost 6 cases the default passed (won 2). Its losses came from turns where the rules must decide (identity, a confirmation that repeats the order), which the model is not allowed to settle. The simulation found and fixed: a go-ahead that repeats the read-back (“Haan, yahi order hai. 13 pack Parachute Jasmine 200 ml. Confirm kar dijiye”) now places the order when every count, size and product is the basket's own; “8 pack nahi chahiye, 20 pack rakhiye” keeps 20; and in model-first, the identity answer and such confirmations stay with the rules (the unclear-listener fix had made model-first doubt every yes). Those two rule fixes took the default from 6 to 12 of 30. 224 tests. Transcripts: `.runtime/evaluation/sim-*-by-sarvam-105b-seed7.jsonl`.
 
+**Pre-freeze check (10 Dec, current code).** Held-out set unchanged: rules 2/12, default 4/12, follow-ups 12/12, no wrong orders. A live-server smoke test found one more bug, in a planned gate check: “15 ki jagah 20 kar do” said while the agent was offering another product changed the offered product. Now a count correction (“X ki jagah Y”, “Y instead of X”, “Y, not X”, “X nahi, Y”) whose old number is exactly one basket line's count changes that line. 2 tests (both failed before). Replayed live: 15 → 20 on Parachute, then the repeated-order confirmation placed it. 226 tests.
+
 Agreed on 9 December at 22:30 IST, when the deadline moved to the end of 10 December. Code changes stop at the freeze; after it, only slides, packaging and the video.
 
 | When | Work | Who |

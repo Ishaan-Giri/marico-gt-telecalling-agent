@@ -1224,3 +1224,25 @@ class SimulatedRetailerGaps(RetailerCall):
                 self.identify()
                 self.turn(words)
                 self.basket({'P001': 20})
+
+
+class CorrectionDuringAnOffer(RetailerCall):
+    """10 Dec smoke test: "15 ki jagah 20" after the agent offered another product went to the offered product."""
+
+    def test_the_old_number_names_the_basket_line(self):
+        for words in ('15 ki jagah 20 kar do', '20 instead of 15', 'make it 20, not 15', '15 nahi, 20 kar do'):
+            with self.subTest(words=words):
+                self.call = self.desk.start('R002')
+                self.identify()
+                self.turn('पैराशूट 500 ml 15 पैक')
+                self.assertTrue(self.call['offered'])          # the agent has moved on to suggest another product
+                self.turn(words)
+                self.basket({'P001': 20})
+
+    def test_a_number_that_is_no_basket_line_is_not_a_swap(self):
+        self.identify()
+        self.turn('पैराशूट 500 ml 15 पैक')
+        offered = self.call['offered']
+        self.turn('5 ki jagah 2 kar do')
+        self.assertEqual(self.call['cart'].get('P001'), 15)
+        self.assertNotIn(offered.get('sku', 'none'), [k for k, q in self.call['cart'].items() if q == 5])
